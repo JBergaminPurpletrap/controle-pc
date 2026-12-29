@@ -67,11 +67,11 @@ namespace ControlePC
             while (seconds == 0 || clock.ElapsedMilliseconds < seconds * 1000)
             {
                 PadState p;
-                bool connected = gamepad.Read(out p);
+                bool connected = gamepad.Read(clock.ElapsedMilliseconds, out p);
                 AppInfo app = activeApp.Get(cfg);
                 string text = !connected ? "Sem controle" : string.Format(
                     "Controle {0} | esq {1,5:0.00} {2,5:0.00} | dir {3,5:0.00} {4,5:0.00} | {5}",
-                    gamepad.Slot + 1, p.LX, p.LY, p.RX, p.RY, p.Down == Btn.None ? "nenhum botão" : p.Down.ToString());
+                    gamepad.Connected, p.LX, p.LY, p.RX, p.RY, p.Down == Btn.None ? "nenhum botão" : p.Down.ToString());
                 text += " | " + (app.Process ?? "?") + (app.IsBrowser ? " (navegador)" : "") + (app.Fullscreen ? " (tela cheia)" : "");
                 if (text != last)
                 {
@@ -122,7 +122,7 @@ namespace ControlePC
                     while (!stopping)
                     {
                         PadState pad;
-                        bool connected = gamepad.Read(out pad);
+                        bool connected = gamepad.Read(clock.ElapsedMilliseconds, out pad);
                         AppInfo app = connected ? activeApp.Get(engine.Config) : new AppInfo();
                         double now = clock.Elapsed.TotalSeconds;
                         int wait = engine.Step(connected, pad, app, (long)(now * 1000), now - last);

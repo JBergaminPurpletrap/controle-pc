@@ -19,7 +19,7 @@ namespace ControlePC
         public float LX, LY, RX, RY;   // -1 a 1, Y positivo para cima
     }
 
-    /// <summary>Lê o primeiro controle XInput conectado.</summary>
+    /// <summary>Lê todos os controles XInput conectados como se fossem um só.</summary>
     class Gamepad
     {
         const float TriggerThreshold = 0.30f;
@@ -36,21 +36,66 @@ namespace ControlePC
         [DllImport("xinput1_4.dll")]
         static extern uint XInputGetState(uint index, out XInputState state);
 
-        int slot = -1;
+        public delegate bool SlotReader(uint slot, out PadState pad);
 
-        public int Slot { get { return slot; } }
+        const int Slots = 4, SearchEvery = 2000;
+        readonly SlotReader readSlot;
+        readonly bool[] connected = new bool[Slots];
+        long nextSearch;
 
-        public bool Read(out PadState pad)
+        public Gamepad() : this(ReadXInput) { }
+        public Gamepad(SlotReader readSlot) { this.readSlot = readSlot; }
+
+        /// <summary>
+        /// Soma todos os conectados, porque o receptor sem fio pode continuar aparecendo parado ao lado
+        /// do controle em uso. Devolve false também uma vez quando um deles sai, para soltar o que estava preso.
+        /// </summary>
+        public bool Read(long now, out PadState pad)
         {
-            XInputState raw;
-            if (slot >= 0 && XInputGetState((uint)slot, out raw) == 0) { pad = Convert(raw); return true; }
-
-            slot = -1;
-            for (uint i = 0; i < 4; i++)
-                if (XInputGetState(i, out raw) == 0) { slot = (int)i; pad = Convert(raw); return true; }
+            // Consultar uma posição vazia é caro: só de tempos em tempos, ou quando não há nenhum.
+            bool search = now >= nextSearch || Array.IndexOf(connected, true) < 0;
+            if (search) nextSearch = now + SearchEvery;
 
             pad = new PadState();
-            return false;
+            bool any = false, lost = false;
+            for (int i = 0; i < Slots; i++)
+            {
+                if (!connected[i] && !search) continue;
+                PadState one;
+                bool ok = readSlot((uint)i, out one);
+                if (connected[i] && !ok) lost = true;
+                connected[i] = ok;
+                if (!ok) continue;
+                any = true;
+                pad.Down |= one.Down;
+                KeepFarthest(ref pad.LX, ref pad.LY, one.LX, one.LY);
+                KeepFarthest(ref pad.RX, ref pad.RY, one.RX, one.RY);
+            }
+            return any && !lost;
+        }
+
+        static void KeepFarthest(ref float x, ref float y, float otherX, float otherY)
+        {
+            if (otherX * otherX + otherY * otherY > x * x + y * y) { x = otherX; y = otherY; }
+        }
+
+        /// <summary>Números dos controles conectados, para o diagnóstico: "1" ou "1+2".</summary>
+        public string Connected
+        {
+            get
+            {
+                string text = "";
+                for (int i = 0; i < Slots; i++) if (connected[i]) text += (text == "" ? "" : "+") + (i + 1);
+                return text;
+            }
+        }
+
+        static bool ReadXInput(uint slot, out PadState pad)
+        {
+            XInputState raw;
+            bool ok = XInputGetState(slot, out raw) == 0;
+            pad = ok ? Convert(raw) : new PadState();
+            return ok;
         }
 
         static PadState Convert(XInputState raw)

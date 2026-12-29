@@ -26,6 +26,7 @@ Valem sobre a seção 3 do `PLANO.md`.
 |---|---|---|
 | Pasta | O projeto fica na própria `ControlOnPC`, sem subpasta `controle-pc` | O `PLANO.md` já estava nela |
 | Controle | Qualquer controle XInput serve, sem checar marca ou modelo | Pedido do usuário. O 8BitDo já aparece como XInput |
+| Mais de um controle | Todos os conectados são somados | Cabo e receptor 2.4 GHz aparecem como dois controles. Ler só o primeiro ignorava o que estava em uso (defeito da versão 1.0.0) |
 | Teclado virtual | Teclado de toque do Windows. Sem teclado próprio | O `osk.exe` ignora cliques simulados e não deixa nem ser fechado. O teclado de toque aceita, e já tem Ç e teclas grandes |
 | Arquivos extras | `Engine.cs` (decide o que fazer) e `Simulate.cs` (`--simular`) | A simulação roda o mesmo código do uso real |
 | X na Netflix | Nova opção `x_no_navegador=midia` ou `espaco` | A regra 7 depende de testar na Netflix. Assim a troca não exige recompilar |
@@ -51,7 +52,7 @@ O executável tem cerca de 46 KB. Em uso, são 120 leituras por segundo.
 
 ## O que foi testado
 
-**Simulação** (`ControlePC.exe --simular`): 86 verificações das regras, já com o mapeamento novo, todas passando.
+**Simulação** (`ControlePC.exe --simular`): 94 verificações das regras, já com o mapeamento novo, todas passando.
 
 **Com um controle falso e ações reais**, em um Brave de perfil temporário: mover, clicar, acertar um botão de 16 px, arrastar, voltar, rolar, entrar e sair da tela cheia, trocar de aba, pausar um áudio com X, abrir o teclado, digitar "adç" e fechar o teclado.
 
@@ -59,14 +60,13 @@ O executável tem cerca de 46 KB. Em uso, são 120 leituras por segundo.
 
 **Controle físico:** detectado e sem deriva. A, B, X, Y, direcional para baixo, View e os dois analógicos lidos corretamente.
 
+**Pelo usuário, com o controle na mão:** o usuário confirmou o restante da lista de testes, exceto o Menu segurado no Big Picture e em jogos.
+
 ## O que não foi testado
 
-- No controle físico: LB, RB, LT, RT, os outros lados do direcional, L3 e R3, que não apareceram na leitura.
-- Netflix, 2.4 GHz, desligar e religar o controle de verdade, jogos reais e reinício do PC.
-- Volume só na simulação.
-- Continuar com X. A pausa funcionou, mas o segundo X não retomou o áudio do teste. Causa provável: havia outro player aberto, e o Windows manda a tecla para um só.
-- Menu do ícone, clicado de verdade.
+- Menu segurado no Big Picture e em jogos, depois da correção da versão 1.0.1.
 - Chrome: não está instalado.
+- Outros modelos de controle.
 
 ## Bom saber
 

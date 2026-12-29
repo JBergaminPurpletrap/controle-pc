@@ -84,7 +84,7 @@ namespace ControlePC
         public static int Run(TextWriter writer)
         {
             output = writer; passed = failed = 0;
-            Mapping(); TapAndHold(); PauseRules(); CursorRules(); Rates(); ConfigRules(); WindowRules();
+            Mapping(); TapAndHold(); PauseRules(); SeveralPads(); CursorRules(); Rates(); ConfigRules(); WindowRules();
             output.WriteLine();
             output.WriteLine(passed + " passaram, " + failed + " falharam");
             return failed == 0 ? 0 : 1;
@@ -205,6 +205,41 @@ namespace ControlePC
             Check("pausar_em_jogos=nao", "Active", new Fake("pausar_em_jogos=nao", Game).Engine.Status.ToString());
             Check("nunca_pausar vence a tela cheia", "Active", new Fake("nunca_pausar=Jogo.exe", Game).Engine.Status.ToString());
             Check("sempre_pausar vale fora da tela cheia", "AutoPaused", new Fake("sempre_pausar=notepad", Notepad).Engine.Status.ToString());
+        }
+
+        /// <summary>Cabo e receptor 2.4 GHz aparecem como dois controles, e um deles fica parado.</summary>
+        static void SeveralPads()
+        {
+            Section("Mais de um controle");
+            PadState?[] slots = new PadState?[4];
+            int emptyReads = 0;
+            Gamepad gamepad = new Gamepad(delegate(uint i, out PadState p)
+            {
+                if (!slots[i].HasValue) emptyReads++;
+                p = slots[i].GetValueOrDefault();
+                return slots[i].HasValue;
+            });
+            PadState idle = new PadState(), menu = new PadState(), stick = new PadState(), pad;
+            menu.Down = Btn.Menu; menu.LX = 0.05f;
+            stick.Down = Btn.A; stick.LX = -0.8f; stick.RY = 0.5f;
+
+            slots[0] = idle; slots[1] = menu;
+            gamepad.Read(0, out pad);
+            Check("Botão do segundo controle vale com o primeiro parado", Btn.Menu, pad.Down);
+            slots[0] = stick; gamepad.Read(8, out pad);
+            Check("Botões dos dois se somam", Btn.Menu | Btn.A, pad.Down);
+            Check("Em cada analógico vale o mais inclinado", "-0.8 0.5", string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1}", pad.LX, pad.RY));
+
+            slots[0] = null;
+            Check("Um deles sair avisa, para soltar o que estava preso", false, gamepad.Read(16, out pad));
+            Check("... e o outro continua valendo", "True Menu", gamepad.Read(24, out pad) + " " + pad.Down);
+            slots[2] = stick; gamepad.Read(2100, out pad);
+            Check("Controle ligado depois é encontrado em 2 s", Btn.Menu | Btn.A, pad.Down);
+            emptyReads = 0;
+            for (long t = 2108; t < 4000; t += 8) gamepad.Read(t, out pad);
+            Check("Posições vazias não são consultadas o tempo todo", 0, emptyReads);
+            slots[1] = null; slots[2] = null; gamepad.Read(4000, out pad);
+            Check("Sem nenhum, fica sem controle", false, gamepad.Read(6000, out pad));
         }
 
         static void CursorRules()

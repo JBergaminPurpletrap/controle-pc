@@ -36,6 +36,8 @@ O programa não tem assinatura digital, então o Windows pode mostrar um alerta 
 
 View é o botão de dois quadrados e Menu é o de três linhas. LT, RT e os cliques dos analógicos não fazem nada.
 
+Com mais de um controle conectado, todos funcionam ao mesmo tempo.
+
 ## Ícone
 
 | Cor | Significado |
@@ -93,4 +95,8 @@ Não precisa instalar nada: o compilador já vem no Windows. Baixe o código e r
 
 ## O que já foi testado
 
-Windows 11, Brave e um 8BitDo Ultimate 2C, que foi lido corretamente pelo programa. Boa parte das ações foi testada com um controle simulado. Outros controles, outros navegadores, Netflix e Big Picture ainda não foram verificados. Os detalhes estão em [DECISOES.md](DECISOES.md), e o plano original, em [PLANO.md](PLANO.md).
+Windows 11, Brave, Netflix e um 8BitDo Ultimate 2C, no cabo e no 2.4 GHz. Outros controles, outros navegadores e o uso no Big Picture ainda não foram verificados. Os detalhes estão em [DECISOES.md](DECISOES.md), e o plano original, em [PLANO.md](PLANO.md).
+
+## Licença
+
+[MIT](LICENSE).
