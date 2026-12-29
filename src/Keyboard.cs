@@ -25,17 +25,24 @@ namespace ControlePC
         {
             ThreadPool.QueueUserWorkItem(delegate
             {
-                if (TryToggle()) return;
-                // O serviço do teclado (TabTip) ainda não está no ar: iniciar e tentar de novo.
-                string tabTip = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles), @"microsoft shared\ink\TabTip.exe");
-                try { using (Process.Start(new ProcessStartInfo(tabTip) { UseShellExecute = true })) { } }
-                catch (Win32Exception) { return; }   // sem teclado de toque neste Windows
-                for (int i = 0; i < 10; i++)
-                {
-                    Thread.Sleep(200);
-                    if (TryToggle()) return;
-                }
+                // Um erro nesta thread fecharia o programa. O teclado não abrir é o menor dos males.
+                try { Open(); }
+                catch (Exception) { }
             });
+        }
+
+        static void Open()
+        {
+            if (TryToggle()) return;
+            // O serviço do teclado (TabTip) ainda não está no ar: iniciar e tentar de novo.
+            string tabTip = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles), @"microsoft shared\ink\TabTip.exe");
+            try { using (Process.Start(new ProcessStartInfo(tabTip) { UseShellExecute = true })) { } }
+            catch (Win32Exception) { return; }   // sem teclado de toque neste Windows
+            for (int i = 0; i < 10; i++)
+            {
+                Thread.Sleep(200);
+                if (TryToggle()) return;
+            }
         }
 
         static bool TryToggle()

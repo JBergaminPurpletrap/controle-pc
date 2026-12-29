@@ -2,7 +2,7 @@ using System;
 
 namespace ControlePC
 {
-    enum Status { NoPad, Active, Paused, AutoPaused }
+    enum Status { NoPad, Active, Paused, AutoPaused, Failed }
 
     /// <summary>
     /// Junta controle, janela em primeiro plano e configuração e decide o que fazer.
@@ -25,10 +25,10 @@ namespace ControlePC
         IntPtr resumedWindow;   // janela em que o usuário retomou por cima da pausa automática
         long lastUse;
 
-        public Engine(Config cfg, Action<Act> emit, Action<int, int> move)
+        public Engine(Config cfg, Action<Act, IntPtr> send, Action<int, int> move)
         {
             this.cfg = cfg; this.move = move;
-            buttons = new Buttons(emit);
+            buttons = new Buttons(send);
         }
 
         /// <summary>Chamado quando Menu segurado liga (true) ou desliga (false) o mapeamento.</summary>
@@ -47,7 +47,8 @@ namespace ControlePC
         public int Step(bool connected, PadState pad, AppInfo app, long now, double seconds)
         {
             Config c = cfg;
-            if (app.Window != resumedWindow) resumedWindow = IntPtr.Zero;
+            // Sem controle ou no meio de uma troca de janela não há o que comparar: a escolha continua valendo.
+            if (connected && app.Window != IntPtr.Zero && app.Window != resumedWindow) resumedWindow = IntPtr.Zero;
             bool auto = AutoPause(app, c);
             if (toggleRequested) { toggleRequested = false; Toggle(ref auto, app, c); }
 
@@ -57,25 +58,26 @@ namespace ControlePC
                 status = Status.NoPad;
                 return NoPadSearch;
             }
-            if (!wasConnected) { wasConnected = true; buttons.Reset(pad.Down); lastUse = now; }
+            if (!wasConnected) { wasConnected = true; buttons.Reset(pad.Pressed); buttons.RestartMenu(); lastUse = now; }
+            else if (pad.OneLeft) { buttons.Reset(pad.Pressed); cursor.Reset(); }
 
-            if (buttons.MenuHeld(pad.Down, now, c))
+            if (buttons.MenuHeld(pad.Pressed, now, c))
             {
                 Toggle(ref auto, app, c);
                 MenuToggled(!manual && !auto);
             }
 
             bool paused = manual || auto;
-            if (paused != wasPaused) { wasPaused = paused; buttons.Reset(pad.Down); cursor.Reset(); lastUse = now; }
+            if (paused != wasPaused) { wasPaused = paused; buttons.Reset(pad.Pressed); cursor.Reset(); lastUse = now; }
             status = manual ? Status.Paused : auto ? Status.AutoPaused : Status.Active;
-            if (paused) return WhenPaused;
+            if (paused) return buttons.CountingMenu ? Idle : WhenPaused;
 
             int dx, dy;
             cursor.Step(pad, c, seconds, out dx, out dy);
             if (dx != 0 || dy != 0) move(dx, dy);
-            buttons.Update(pad.Down, app, now, c);
+            buttons.Update(pad.Pressed, app, now, c);
 
-            if (pad.Down != Btn.None || CursorMotion.Outside(pad.LX, pad.LY, c.DeadZone) || CursorMotion.Outside(pad.RX, pad.RY, c.DeadZone))
+            if (pad.Pressed != Btn.None || CursorMotion.Outside(pad.LX, pad.LY, c.DeadZone) || CursorMotion.Outside(pad.RX, pad.RY, c.DeadZone))
                 lastUse = now;
             return now - lastUse < IdleAfter ? InUse : Idle;
         }

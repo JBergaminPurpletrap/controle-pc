@@ -26,7 +26,6 @@ namespace ControlePC
         [DllImport("user32.dll")] static extern uint SendInput(uint count, Input[] inputs, int size);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
-        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint which);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
         [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window, int command);
@@ -36,11 +35,13 @@ namespace ControlePC
         const uint MOVE = 0x1, LEFTDOWN = 0x2, LEFTUP = 0x4, XDOWN = 0x80, XUP = 0x100, WHEEL = 0x800, VIRTUALDESK = 0x4000, ABSOLUTE = 0x8000;
         const uint WM_CLOSE = 0x10, GW_OWNER = 4;
         const int SW_MINIMIZE = 6;
+        const int SCREENS_LEFT = 76, SCREENS_TOP = 77, SCREENS_WIDTH = 78, SCREENS_HEIGHT = 79;   // todos os monitores juntos
         const uint KEY_EXTENDED = 0x1, KEY_UP = 0x2;
         const ushort CTRL = 0x11, SHIFT = 0x10, TAB = 0x09, ESC = 0x1B, SPACE = 0x20, VOLUME_DOWN = 0xAE, VOLUME_UP = 0xAF, PLAY_PAUSE = 0xB3;
         static readonly int InputSize = Marshal.SizeOf(typeof(Input));
 
-        public static void Send(Act act)
+        /// <param name="window">Janela já conferida pelas regras. Só minimizar e fechar usam.</param>
+        public static void Send(Act act, IntPtr window)
         {
             switch (act)
             {
@@ -52,8 +53,8 @@ namespace ControlePC
                 case Act.Escape: Keys(ESC); break;
                 case Act.Space: Keys(SPACE); break;
                 case Act.Fullscreen: Keys('F'); break;
-                case Act.Minimize: MinimizeWindow(); break;
-                case Act.CloseWindow: PostMessage(GetForegroundWindow(), WM_CLOSE, IntPtr.Zero, IntPtr.Zero); break;
+                case Act.Minimize: MinimizeWindow(window); break;
+                case Act.CloseWindow: PostMessage(window, WM_CLOSE, IntPtr.Zero, IntPtr.Zero); break;
                 case Act.PrevTab: Keys(CTRL, SHIFT, TAB); break;
                 case Act.NextTab: Keys(CTRL, TAB); break;
                 case Act.PlayPause: Keys(PLAY_PAUSE); break;
@@ -64,9 +65,9 @@ namespace ControlePC
         }
 
         /// <summary>Com um diálogo em foco, minimiza o programa dono dele, e não só o diálogo.</summary>
-        static void MinimizeWindow()
+        static void MinimizeWindow(IntPtr window)
         {
-            IntPtr window = GetForegroundWindow(), owner = GetWindow(window, GW_OWNER);
+            IntPtr owner = GetWindow(window, GW_OWNER);
             while (owner != IntPtr.Zero && IsWindowVisible(owner))
             {
                 window = owner;
@@ -83,7 +84,8 @@ namespace ControlePC
         {
             Point p;
             if (!GetCursorPos(out p)) return;
-            int left = GetSystemMetrics(76), top = GetSystemMetrics(77), width = GetSystemMetrics(78), height = GetSystemMetrics(79);
+            int left = GetSystemMetrics(SCREENS_LEFT), top = GetSystemMetrics(SCREENS_TOP);
+            int width = GetSystemMetrics(SCREENS_WIDTH), height = GetSystemMetrics(SCREENS_HEIGHT);
             Input[] input = new Input[1];
             input[0].Data.Mouse.X = Normalize(p.X + dx - left, width);
             input[0].Data.Mouse.Y = Normalize(p.Y + dy - top, height);

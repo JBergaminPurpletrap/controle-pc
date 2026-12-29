@@ -26,7 +26,7 @@ Valem sobre a seção 3 do `PLANO.md`.
 |---|---|---|
 | Pasta | O projeto fica na própria `ControlOnPC`, sem subpasta `controle-pc` | O `PLANO.md` já estava nela |
 | Controle | Qualquer controle XInput serve, sem checar marca ou modelo | Pedido do usuário. O 8BitDo já aparece como XInput |
-| Bateria no ícone | Não incluída por enquanto | No cabo, o 8BitDo se apresenta como controle com fio e não informa a bateria. Falta verificar no 2.4 GHz |
+| Bateria no ícone | Não incluída | No cabo e no 2.4 GHz, o 8BitDo se apresenta como controle com fio, sem bateria e sempre "cheio". Mostrar isso seria falso |
 | Vibração | Longa ao ligar e curta ao desligar, só com o Menu segurado | Pedido do usuário. A pausa automática continua sem vibrar, como no plano |
 | Mais de um controle | Todos os conectados são somados | Cabo e receptor 2.4 GHz aparecem como dois controles. Ler só o primeiro ignorava o que estava em uso (defeito da versão 1.0.0) |
 | Teclado virtual | Teclado de toque do Windows. Sem teclado próprio | O `osk.exe` ignora cliques simulados e não deixa nem ser fechado. O teclado de toque aceita, e já tem Ç e teclas grandes |
@@ -39,6 +39,20 @@ Valem sobre a seção 3 do `PLANO.md`.
 | Movimento | `SendInput` com posição absoluta | O movimento relativo passaria pela aceleração do mouse, e as velocidades do `config.ini` não valeriam |
 | Escolha do início automático | Fica em `iniciar_com_windows`, no `config.ini` | Um lugar só. O menu do ícone edita essa linha e preserva o resto |
 
+## Revisão da versão 1.0.3
+
+Uma revisão com cinco pontos de vista (segurança, usuário, programação, testes e chefia) apontou 30 itens, todos tratados. As decisões que mudam o uso ou o código:
+
+| Assunto | Decisão | Motivo |
+|---|---|---|
+| Y em tela cheia | Segurar não fecha programas em tela cheia que não sejam navegador. O toque ainda minimiza, e `fechar_tela_cheia=sim` libera | Fechava um jogo sem perguntar |
+| Y com A apertado | Ignorado | Era um esbarrão no meio de um arrasto, e fechava a janela |
+| Um de dois controles sai | Solta o que estava preso e continua com o outro | O outro ficava 2 s parado, e o mapeamento ligado em um jogo era desligado |
+| Recusar o início automático | Um "não" também fica em `HKCU\Software\ControlePC`. Arquivo ilegível ou valor estranho não muda nada no Windows | O "não" era esquecido se o arquivo sumisse, estivesse em uso ou dissesse `false` |
+| Linhas erradas no `config.ini` | Listadas ao recarregar | `1.800` virava 1,8 pixel por segundo, sem aviso |
+| Erro inesperado | Solta o clique e aparece no ícone | Fechava o programa com o clique preso |
+| Arquivos novos | `Loop.cs` (laço principal), `Setup.cs` (tudo o que é gravado no Windows) e `Version.cs` (o número da versão) | O laço e o registro não podiam ser testados |
+
 ## Medições
 
 Neste PC, com variantes de teste do programa. As metas eram menos de 1 MB, menos de 40 MB de RAM e CPU perto de 0%.
@@ -50,15 +64,19 @@ Neste PC, com variantes de teste do programa. As metas eram menos de 1 MB, menos
 | Pausado | 23,5 MB | abaixo do mensurável em 28 s |
 | Sem controle | 23,1 MB | abaixo do mensurável em 28 s |
 
-O executável tem cerca de 46 KB. Em uso, são 120 leituras por segundo.
+Em uso, são 120 leituras por segundo.
+
+**Depois das economias para jogos** (devolver memória 2 s após desligar e usar a espera comum quando o cursor está parado): ligado e parado, 26,6 MB e 0,17% de um núcleo, contra 28,7 MB e 0,19% antes. Desligado, 3,4 MB e 0,06 a 0,08% de um núcleo.
+
+**Versão 1.0.3**, contada em ciclos do processador, com o Brave em tela cheia: ligado, 27,6 MB e 0,22% de um núcleo; desligado, 2 MB e 0,06%, igual à versão anterior medida logo antes. O executável tem 89 KB, contra 56 KB: a diferença é código novo, principalmente testes do `--simular`, e não pesa com o programa aberto.
 
 ## O que foi testado
 
-**Simulação** (`ControlePC.exe --simular`): 102 verificações das regras, já com o mapeamento novo, todas passando.
+**Simulação** (`.\ControlePC.exe --simular`): 218 verificações, todas passando. Incluem o laço completo com vários controles, o `config.ini` em uma pasta temporária e o registro em uma cópia privada. Para conferir os testes, 35 defeitos foram postos no código, um por vez, e todos foram detectados.
 
 **Com um controle falso e ações reais**, em um Brave de perfil temporário: mover, clicar, acertar um botão de 16 px, arrastar, voltar, rolar, entrar e sair da tela cheia, trocar de aba, pausar um áudio com X, abrir o teclado, digitar "adç" e fechar o teclado.
 
-**No Windows:** pausa automática com uma janela real em tela cheia, instância única e fechamento limpo. O início automático foi testado em um registro privado, não no do Windows.
+**No Windows:** pausa automática com uma janela real em tela cheia, instância única e fechamento limpo. Início automático: com `iniciar_com_windows=false`, reabrir o programa manteve desligado, inclusive depois de apagar o `config.ini`. Uma `xinput1_4.dll` falsa ao lado do `.exe` era aberta pela versão anterior e é ignorada pela 1.0.3.
 
 **Controle físico:** detectado e sem deriva. A, B, X, Y, direcional para baixo, View e os dois analógicos lidos corretamente.
 
@@ -68,6 +86,7 @@ O executável tem cerca de 46 KB. Em uso, são 120 leituras por segundo.
 
 - Chrome: não está instalado.
 - Outros modelos de controle.
+- Na versão 1.0.3, com o controle na mão: Y segurado em um jogo em tela cheia e os itens novos do menu do ícone. As regras passaram na simulação.
 
 ## Bom saber
 

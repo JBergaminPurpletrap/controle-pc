@@ -6,7 +6,7 @@ namespace ControlePC
     [Flags]
     enum Btn
     {
-        None = 0, Up = 0x1, Down = 0x2, Left = 0x4, Right = 0x8,
+        None = 0, DPadUp = 0x1, DPadDown = 0x2, DPadLeft = 0x4, DPadRight = 0x8,
         Menu = 0x10, View = 0x20, L3 = 0x40, R3 = 0x80, LB = 0x100, RB = 0x200,
         A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000,
         // O XInput não tem estes dois: são criados a partir do curso dos gatilhos.
@@ -15,8 +15,9 @@ namespace ControlePC
 
     struct PadState
     {
-        public Btn Down;
+        public Btn Pressed;
         public float LX, LY, RX, RY;   // -1 a 1, Y positivo para cima
+        public bool OneLeft;           // um controle acabou de sair e outro ficou: soltar o que estava preso
     }
 
     /// <summary>Lê todos os controles XInput conectados como se fossem um só.</summary>
@@ -46,9 +47,11 @@ namespace ControlePC
         public delegate void SlotMotor(uint slot, bool on);
 
         const int Slots = 4, SearchEvery = 2000;
+        const ushort VibrationStrength = 40000;   // de 0 a 65535
         readonly SlotReader readSlot;
         readonly SlotMotor motor;
         readonly bool[] connected = new bool[Slots];
+        readonly bool[] vibrating = new bool[Slots];
         long nextSearch, lastRead, vibrateUntil = -1;
 
         public Gamepad() : this(ReadXInput, SetMotor) { }
@@ -70,19 +73,21 @@ namespace ControlePC
 
         void Motors(bool on)
         {
-            for (int i = 0; i < Slots; i++) if (connected[i]) motor((uint)i, on);
+            // Para também quem caiu no meio: se voltar, não pode voltar vibrando.
+            for (int i = 0; i < Slots; i++)
+                if (on ? connected[i] : vibrating[i]) { vibrating[i] = on; motor((uint)i, on); }
         }
 
         static void SetMotor(uint slot, bool on)
         {
             XInputVibration v = new XInputVibration();
-            if (on) v.Low = v.High = 40000;   // de 0 a 65535
+            if (on) v.Low = v.High = VibrationStrength;
             XInputSetState(slot, ref v);
         }
 
         /// <summary>
         /// Soma todos os conectados, porque o receptor sem fio pode continuar aparecendo parado ao lado
-        /// do controle em uso. Devolve false também uma vez quando um deles sai, para soltar o que estava preso.
+        /// do controle em uso. Devolve false quando não há nenhum.
         /// </summary>
         public bool Read(long now, out PadState pad)
         {
@@ -104,11 +109,12 @@ namespace ControlePC
                 connected[i] = ok;
                 if (!ok) continue;
                 any = true;
-                pad.Down |= one.Down;
+                pad.Pressed |= one.Pressed;
                 KeepFarthest(ref pad.LX, ref pad.LY, one.LX, one.LY);
                 KeepFarthest(ref pad.RX, ref pad.RY, one.RX, one.RY);
             }
-            return any && !lost;
+            pad.OneLeft = any && lost;
+            return any;
         }
 
         static void KeepFarthest(ref float x, ref float y, float otherX, float otherY)
@@ -138,9 +144,9 @@ namespace ControlePC
         static PadState Convert(XInputState raw)
         {
             PadState pad = new PadState();
-            pad.Down = (Btn)raw.Buttons;
-            if (raw.LT / 255f > TriggerThreshold) pad.Down |= Btn.LT;
-            if (raw.RT / 255f > TriggerThreshold) pad.Down |= Btn.RT;
+            pad.Pressed = (Btn)raw.Buttons;
+            if (raw.LT / 255f > TriggerThreshold) pad.Pressed |= Btn.LT;
+            if (raw.RT / 255f > TriggerThreshold) pad.Pressed |= Btn.RT;
             pad.LX = Axis(raw.LX); pad.LY = Axis(raw.LY);
             pad.RX = Axis(raw.RX); pad.RY = Axis(raw.RY);
             return pad;

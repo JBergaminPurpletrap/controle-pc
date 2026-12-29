@@ -2,17 +2,17 @@
 
 Use um controle de videogame como mouse e atalhos no Windows. Foi feito para ver filmes no navegador e mexer no PC de longe, sem levantar.
 
-- Um único arquivo de cerca de 50 KB, que não precisa de instalação nem de administrador.
-- Usa cerca de 26 MB de RAM e quase nada de processador.
+- Um único arquivo de cerca de 90 KB, que não precisa de instalação nem de administrador.
+- Ligado, usa cerca de 27 MB de RAM e 0,2% de um núcleo do processador. Pausado, como durante um jogo, cai para uns 3 MB e 0,06%.
 - Fica só no ícone perto do relógio e não acessa a internet.
 
 ## Como usar
 
-1. Baixe o `ControlePC.exe` em [Releases](../../releases/latest) e coloque em uma pasta fixa.
+1. Baixe o `ControlePC.exe` em [Releases](../../releases/latest) e coloque em uma pasta só dele, por exemplo `Documentos\Controle PC`. Não deixe em Downloads nem abra de dentro de um `.zip`: o início automático guarda o caminho do arquivo.
 2. Conecte o controle e abra o programa.
 3. Procure o ícone de controle perto do relógio. Ele pode estar nos ícones ocultos.
 
-O programa não tem assinatura digital, então o Windows pode mostrar um alerta na primeira vez. Se preferir, [compile você mesmo](#compilar).
+O programa não tem assinatura digital, então o Windows pode mostrar um alerta na primeira vez. Para conferir o arquivo, compare o resultado de `Get-FileHash .\ControlePC.exe`, no PowerShell, com o SHA-256 da página da versão. Se preferir, [compile você mesmo](#compilar).
 
 **Precisa de:** Windows 11, ou Windows 10 a partir da versão 1903, e um controle compatível com XInput (padrão Xbox).
 
@@ -26,7 +26,7 @@ O programa não tem assinatura digital, então o Windows pode mostrar um alerta 
 | B | Voltar. Com o navegador em tela cheia, sai dela |
 | X | Pausar e continuar o vídeo |
 | Y, toque | Minimizar a janela em foco |
-| Y, segurar 0,8 s | Fechar a janela em foco |
+| Y, segurar 0,8 s | Fechar a janela em foco. Não fecha jogos e outros programas em tela cheia |
 | Direcional para cima / baixo | Rolar a página |
 | Direcional para a esquerda / direita | Diminuir / aumentar o volume |
 | LB / RB | Aba anterior / próxima do navegador |
@@ -46,30 +46,33 @@ Com mais de um controle conectado, todos funcionam ao mesmo tempo.
 | Laranja | Pausado |
 | Cinza, riscado | Nenhum controle encontrado |
 
-Com o botão direito no ícone, dá para pausar, escolher se o programa inicia com o Windows, abrir e recarregar a configuração, ou sair.
+Clique no ícone para pausar, escolher se o programa inicia com o Windows, abrir e recarregar a configuração, remover ou sair.
 
 ## Jogos e Steam
 
 O mapeamento pausa sozinho quando um programa que não é navegador ocupa a tela inteira, como um jogo ou o Big Picture da Steam, e volta quando você sai. Para usar o mapeamento ali mesmo, segure Menu por 1 segundo.
 
+- **Jogos em janela não pausam sozinhos**, e segurar Y fecha a janela deles. Coloque o nome do jogo em `sempre_pausar`.
 - O jogo ou a Steam **também recebem os botões** enquanto o mapeamento está ligado.
 - Se o cursor andar dobrado, a Steam também está usando o controle como mouse. Desligue o layout de área de trabalho nas configurações de controle dela.
 - Em jogos online com anti-cheat, o mais seguro é sair do programa antes de jogar.
+- **Antes de deixar alguém jogar à distância no seu PC** (Remote Play, Parsec e parecidos), saia do programa. O controle da outra pessoa aparece no Windows como um controle comum e passaria a mexer no seu mouse.
 
 ## O que ele muda no Windows
 
-As duas mudanças valem só para o seu usuário e podem ser desligadas:
+As mudanças valem só para o seu usuário:
 
 | Mudança | Para quê | Como desligar |
 |---|---|---|
 | Entrada em `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` | Iniciar com o Windows | Desmarque no menu do ícone |
 | Comando para o link `ms-gamebar`, em `HKCU\Software\Classes` | Evitar o aviso "Obter um aplicativo para abrir este link" ao apertar o botão do meio. Só em PCs sem a Xbox Game Bar | `silenciar_gamebar=nao` na configuração |
+| Anotação em `HKCU\Software\ControlePC` | Lembrar que você desligou uma das duas acima, mesmo se o `config.ini` sumir | É apagada quando você liga de novo |
 
-Para remover o programa, desligue as duas, recarregue a configuração, saia pelo ícone e apague a pasta.
+Para remover o programa, escolha "Remover do Windows e sair" no ícone, que apaga as três, e depois apague a pasta.
 
 ## Configuração
 
-Use "Abrir configuração" no ícone. O programa cria o `config.ini` se ele não existir. Depois de salvar, escolha "Recarregar configuração".
+Use "Abrir configuração" no ícone. O programa cria o `config.ini` se ele não existir. Depois de salvar, escolha "Recarregar configuração". Se alguma linha não for entendida, o programa mostra qual é e usa o valor padrão.
 
 | Opção | O que faz |
 |---|---|
@@ -78,20 +81,28 @@ Use "Abrir configuração" no ícone. O programa cria o `config.ini` se ele não
 | `zona_morta` | Aumente se o cursor andar sozinho |
 | `curva` | Maior deixa o movimento mais suave perto do centro |
 | `x_no_navegador` | Troque para `espaco` se o X não pausar o vídeo |
-| `sempre_pausar`, `nunca_pausar` | Nomes de programas em que a pausa automática erra |
+| `segurar_Y_ms`, `segurar_View_ms`, `segurar_pausa_ms` | Quanto tempo segurar Y, View e Menu, em milissegundos |
+| `repeticao_volume_ms`, `repeticao_rolagem_ms` | Intervalo entre as repetições do direcional segurado, em milissegundos |
+| `navegadores` | Programas tratados como navegador: não pausam em tela cheia e usam LB, RB e View. Acrescente o seu, por exemplo `vivaldi` |
+| `pausar_em_jogos` | `nao` desliga a pausa automática em tela cheia |
+| `sempre_pausar`, `nunca_pausar` | Nomes de programas em que a pausa automática erra, por exemplo `nunca_pausar=vlc` |
+| `fechar_tela_cheia` | `sim` deixa o Y segurado fechar também jogos e outros programas em tela cheia |
 
 ## Problemas comuns
 
 - **Nada funciona em uma janela:** se ela for de um programa aberto como administrador, o Windows bloqueia os comandos.
 - **O X controla o vídeo errado:** com mais de um vídeo ou música abertos, o Windows escolhe qual recebe o comando.
 - **O View digitou "f":** havia um campo de texto selecionado.
-- **O controle não aparece:** abra um terminal na pasta e rode `ControlePC.exe --diagnostico` para ver o que o programa está lendo, sem mexer no mouse.
+- **O mapeamento pausa ao ver um vídeo no VLC ou em outro navegador:** em tela cheia, o programa parece um jogo. Coloque o nome dele em `nunca_pausar` ou em `navegadores`.
+- **O ícone fica cinza com o controle ligado:** o controle não é XInput. É o caso de muitos controles de PlayStation e Nintendo, que precisam de um conversor, e de modelos com uma chave ou combinação para trocar para o modo Xbox.
+- **O programa parou por um erro:** clique no ícone e em "Mostrar o erro", e conte em [Issues](../../issues).
+- **O controle não aparece:** abra um terminal na pasta e rode `.\ControlePC.exe --diagnostico` para ver o que o programa está lendo, sem mexer no mouse.
 
 ## Compilar
 
 Não precisa instalar nada: o compilador já vem no Windows. Baixe o código e rode `build.bat`.
 
-`ControlePC.exe --simular` confere as regras dos botões sem um controle e sem enviar nada ao Windows.
+`.\ControlePC.exe --simular` confere as regras dos botões sem um controle e sem enviar nada ao Windows.
 
 ## O que já foi testado
 

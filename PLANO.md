@@ -1,5 +1,7 @@
 # Controle do PC pelo 8BitDo Ultimate 2C
 
+> **Documento histórico.** Este é o plano original, guardado como foi escrito. O mapa dos botões, a configuração e outros pontos mudaram depois. O que vale hoje está no [README](README.md), e os motivos, em [DECISOES.md](DECISOES.md).
+
 Plano completo de um programa leve para Windows que transforma o controle em mouse e atalhos. Uso principal: ver Netflix no Brave de longe e mexer no PC sem levantar.
 
 ## 1. Instruções para o Claude Code

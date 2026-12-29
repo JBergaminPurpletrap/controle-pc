@@ -8,7 +8,7 @@ namespace ControlePC
     /// --simular: roda sequências falsas de botões pelo mesmo Engine do uso real,
     /// com relógio falso, e confere as ações que seriam enviadas. Nada é enviado.
     /// </summary>
-    static class Simulate
+    static partial class Simulate
     {
         static readonly IntPtr Window1 = new IntPtr(1), Window2 = new IntPtr(2);
         static TextWriter output;
@@ -22,13 +22,14 @@ namespace ControlePC
             public long Now = 10000;
             public int MoveX, MoveY, Interval;
             public bool Connected = true;
+            public IntPtr Target;   // janela enviada com a última ação
             public AppInfo App;
 
             public Fake(string ini, AppInfo app)
             {
                 App = app;
                 Engine = new Engine(Config.Parse(ini),
-                    delegate(Act a) { Log.Add(a.ToString()); },
+                    delegate(Act a, IntPtr w) { Log.Add(a.ToString()); Target = w; },
                     delegate(int x, int y) { MoveX += x; MoveY += y; });
                 Hold(100, Btn.None);
             }
@@ -38,7 +39,7 @@ namespace ControlePC
             public Fake Hold(int ms, Btn down, float lx, float ly, float rx, float ry)
             {
                 PadState pad = new PadState();
-                pad.Down = down; pad.LX = lx; pad.LY = ly; pad.RX = rx; pad.RY = ry;
+                pad.Pressed = down; pad.LX = lx; pad.LY = ly; pad.RX = rx; pad.RY = ry;
                 long end = Now + ms, last = Now;
                 while (Now < end)
                 {
@@ -84,7 +85,7 @@ namespace ControlePC
         public static int Run(TextWriter writer)
         {
             output = writer; passed = failed = 0;
-            Mapping(); TapAndHold(); PauseRules(); SeveralPads(); CursorRules(); Rates(); ConfigRules(); WindowRules();
+            Mapping(); TapAndHold(); PauseRules(); SeveralPads(); CursorRules(); Rates(); ConfigRules(); WindowRules(); ExactLimits(); LoopRules(); SetupRules();
             output.WriteLine();
             output.WriteLine(passed + " passaram, " + failed + " falharam");
             return failed == 0 ? 0 : 1;
@@ -102,10 +103,10 @@ namespace ControlePC
             Check("X com x_no_navegador=espaco, fora dele", "PlayPause", new Fake("x_no_navegador=espaco", Notepad).Tap(Btn.X).Text);
             Check("LB e RB trocam de aba", "PrevTab NextTab", new Fake("", Brave).Tap(Btn.LB).Tap(Btn.RB).Text);
             Check("LB segurado troca uma vez só", "PrevTab", new Fake("", Brave).Hold(2000, Btn.LB).Text);
-            Between("Direcional esquerdo segurado 1 s repete o volume", 8, 9, new Fake("", Notepad).Hold(1000, Btn.Left).Count(Act.VolumeDown));
-            Between("Direcional direito segurado 1 s repete o volume", 8, 9, new Fake("", Notepad).Hold(1000, Btn.Right).Count(Act.VolumeUp));
-            Between("Direcional para baixo rola 1 s", 15, 17, new Fake("", Notepad).Hold(1000, Btn.Down).Count(Act.ScrollDown));
-            Between("Direcional para cima rola 1 s", 15, 17, new Fake("", Notepad).Hold(1000, Btn.Up).Count(Act.ScrollUp));
+            Between("Direcional esquerdo segurado 1 s repete o volume", 8, 9, new Fake("", Notepad).Hold(1000, Btn.DPadLeft).Count(Act.VolumeDown));
+            Between("Direcional direito segurado 1 s repete o volume", 8, 9, new Fake("", Notepad).Hold(1000, Btn.DPadRight).Count(Act.VolumeUp));
+            Between("Direcional para baixo rola 1 s", 15, 17, new Fake("", Notepad).Hold(1000, Btn.DPadDown).Count(Act.ScrollDown));
+            Between("Direcional para cima rola 1 s", 15, 17, new Fake("", Notepad).Hold(1000, Btn.DPadUp).Count(Act.ScrollUp));
             Check("LB, RB e View não agem fora do navegador", "",
                 new Fake("", Notepad).Tap(Btn.LB).Tap(Btn.RB).Tap(Btn.View).Text);
             Check("Botões livres não fazem nada", "",
@@ -231,21 +232,21 @@ namespace ControlePC
                 return slots[i].HasValue;
             }, delegate(uint i, bool on) { motors += (i + 1) + (on ? "+" : "-") + " "; });
             PadState idle = new PadState(), menu = new PadState(), stick = new PadState(), pad;
-            menu.Down = Btn.Menu; menu.LX = 0.05f;
-            stick.Down = Btn.A; stick.LX = -0.8f; stick.RY = 0.5f;
+            menu.Pressed = Btn.Menu; menu.LX = 0.05f;
+            stick.Pressed = Btn.A; stick.LX = -0.8f; stick.RY = 0.5f;
 
             slots[0] = idle; slots[1] = menu;
             gamepad.Read(0, out pad);
-            Check("Botão do segundo controle vale com o primeiro parado", Btn.Menu, pad.Down);
+            Check("Botão do segundo controle vale com o primeiro parado", Btn.Menu, pad.Pressed);
             slots[0] = stick; gamepad.Read(8, out pad);
-            Check("Botões dos dois se somam", Btn.Menu | Btn.A, pad.Down);
+            Check("Botões dos dois se somam", Btn.Menu | Btn.A, pad.Pressed);
             Check("Em cada analógico vale o mais inclinado", "-0.8 0.5", string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1}", pad.LX, pad.RY));
 
             slots[0] = null;
-            Check("Um deles sair avisa, para soltar o que estava preso", false, gamepad.Read(16, out pad));
-            Check("... e o outro continua valendo", "True Menu", gamepad.Read(24, out pad) + " " + pad.Down);
+            Check("Um deles sair avisa, e o outro continua valendo", "True Menu True", gamepad.Read(16, out pad) + " " + pad.Pressed + " " + pad.OneLeft);
+            Check("... uma vez só", "True Menu False", gamepad.Read(24, out pad) + " " + pad.Pressed + " " + pad.OneLeft);
             slots[2] = stick; gamepad.Read(2100, out pad);
-            Check("Controle ligado depois é encontrado em 2 s", Btn.Menu | Btn.A, pad.Down);
+            Check("Controle ligado depois é encontrado em 2 s", Btn.Menu | Btn.A, pad.Pressed);
             emptyReads = 0;
             for (long t = 2108; t < 4000; t += 8) gamepad.Read(t, out pad);
             Check("Posições vazias não são consultadas o tempo todo", 0, emptyReads);
@@ -295,25 +296,53 @@ namespace ControlePC
         {
             Section("Configuração");
             Config d = Config.Parse("");
-            Check("Vazio usa os padrões", "1800 350 0.15 2 800 600 1000 120 60 True True", Describe(d));
-            Check("Valores inválidos usam os padrões", Describe(d), Describe(Config.Parse(
-                "velocidade_rapida=abc\nvelocidade_precisa=-5\nzona_morta=3\ncurva=NaN\nsegurar_Y_ms=\nsegurar_View_ms=0\niniciar_com_windows=talvez\nlixo\n=\n[")));
-            Check("Lê valores, comentários e vírgula decimal", "900 350 0.2 2 800 600 1000 120 60 False True", Describe(Config.Parse(
-                "[cursor]\r\nvelocidade_rapida = 900 ; texto\r\nzona_morta=0,2\r\n[geral]\r\nINICIAR_COM_WINDOWS=não\r\n")));
-            Check("silenciar_gamebar vem ligado e pode ser desligado", "True False", Config.Parse("").SilenceGameBar + " " + Config.Parse("silenciar_gamebar=nao").SilenceGameBar);
+            string standard = "1800 350 0.15 2 False 800 600 1000 120 60 Default True Default False False brave+chrome+msedge+firefox+opera  ";
+            Check("Vazio usa os padrões, sem reclamar", standard + "| 0", Describe(d) + "| " + d.Problems.Count);
+            Config model = Config.Parse(Config.Model);
+            Check("O config.ini que acompanha o programa é igual aos padrões", standard.Replace("Default", "Yes") + "| 0", Describe(model) + "| " + model.Problems.Count);
+            Check("Lê valores, comentários e vírgula decimal", "900 0.2 No", Few("[cursor]\r\nvelocidade_rapida = 900 ; texto\r\nzona_morta=0,2\r\n[geral]\r\nINICIAR_COM_WINDOWS=não;nota\r\n"));
+            Check("Só com \\r no fim das linhas", "900 0.2 Default", Few("[cursor]\rvelocidade_rapida=900\rzona_morta=0.2"));
+
+            Config bad = Config.Parse("velocidade_rapida=1.800\nvelocidade_precisa=25000\nzona_morta=abc\ncurva=NaN\nsegurar_Y_ms=\nsegurar_View_ms=0.8\n" +
+                "iniciar_com_windows=talvez\nx_no_navegador=tecla\ncursor_rapido=cima\nlixo\n=\nvelocidade_rapda=900");
+            Check("Valores inválidos usam os padrões", standard.Replace("60 Default", "60 Unknown"), Describe(bad));
+            Check("... e cada um é listado", 12, bad.Problems.Count);
+            Check("... com linha, valor e o que usar", "Linha 1: velocidade_rapida=1.800 (use um número de 50 a 20000, sem ponto de milhar)",
+                bad.Problems.Find(delegate(string p) { return p.Contains("Linha 1:"); }));
+
+            foreach (string yes in new string[] { "sim", "S", "1", "true", "on", "yes", "\"sim\"" })
+                Check("iniciar_com_windows=" + yes, Choice.Yes, Config.Parse("iniciar_com_windows=" + yes).StartWithWindows);
+            foreach (string no in new string[] { "nao", "Não", "n", "0", "false", "off", "no", "\"nao\"", "nao ; nota" })
+                Check("iniciar_com_windows=" + no, Choice.No, Config.Parse("iniciar_com_windows=" + no).StartWithWindows);
+
             Check("Lista vazia de navegadores usa os padrões", true, Config.Parse("navegadores=").Browsers.Contains("brave"));
-            Check("Lista de navegadores aceita .exe e espaços", true, Config.Parse("navegadores= Vivaldi.exe , brave").Browsers.Contains("vivaldi"));
+            foreach (string list in new string[] { "Vivaldi.exe , brave", "vivaldi;brave", "vivaldi,brave   ; os meus", "\"C:\\Program Files\\Vivaldi\\vivaldi.exe\",brave" })
+                Check("navegadores=" + list, "vivaldi brave", string.Join(" ", Config.Parse("navegadores=" + list).Browsers.ToArray()));
+            Check("nunca_pausar com caminho completo", "meu jogo", Config.Parse(@"nunca_pausar=C:\Jogos\Meu Jogo.exe").NeverPause[0]);
+
             Check("Trocar um valor preserva o resto", "[geral]\r\niniciar_com_windows=nao ; nota\r\nx=1\r\n",
                 Config.SetValue("[geral]\r\niniciar_com_windows=sim ; nota\r\nx=1\r\n", "geral", "iniciar_com_windows", "nao"));
             Check("Trocar um valor ausente acrescenta na seção", "[geral]\r\niniciar_com_windows=nao\r\nx=1\r\n",
                 Config.SetValue("[geral]\r\nx=1\r\n", "geral", "iniciar_com_windows", "nao"));
-            Check("Trocar um valor sem a seção cria a seção", false, Config.Parse(Config.SetValue("x=1", "geral", "iniciar_com_windows", "nao")).StartWithWindows);
+            foreach (string text in new string[] { "", "x=1", "[geral]", "[geral]\niniciar_com_windows=sim", "[geral]\riniciar_com_windows=sim\r", "iniciar_com_windows=",
+                "[geral]\r\niniciar_com_windows\u00A0=sim\r\n", "[geral]\r\n;iniciar_com_windows=sim\r\n", Config.Model })
+                Check("Gravar nao em [" + (text.Length > 60 ? "config.ini" : text.Replace("\r", "\\r").Replace("\n", "\\n")) + "]", Choice.No,
+                    Config.Parse(Config.SetValue(text, "geral", "iniciar_com_windows", "nao")).StartWithWindows);
         }
 
+        static string Few(string ini)
+        {
+            Config c = Config.Parse(ini);
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1} {2}", c.FastSpeed, c.DeadZone, c.StartWithWindows);
+        }
+
+        /// <summary>Todos os valores, para uma opção nova não escapar da comparação com o modelo.</summary>
         static string Describe(Config c)
         {
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1} {2} {3} {4} {5} {6} {7} {8} {9} {10}",
-                c.FastSpeed, c.SlowSpeed, c.DeadZone, c.Curve, c.HoldY, c.HoldView, c.HoldPause, c.VolumeRepeat, c.ScrollRepeat, c.StartWithWindows, c.PauseInGames);
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1} {2} {3} {4} {5} {6} {7} {8} {9} {10} {11} {12} {13} {14} {15} {16} {17}",
+                c.FastSpeed, c.SlowSpeed, c.DeadZone, c.Curve, c.FastOnRight, c.HoldY, c.HoldView, c.HoldPause, c.VolumeRepeat, c.ScrollRepeat,
+                c.StartWithWindows, c.PauseInGames, c.SilenceGameBar, c.CloseFullscreen, c.SpaceInBrowser,
+                string.Join("+", c.Browsers.ToArray()), string.Join("+", c.AlwaysPause.ToArray()), string.Join("+", c.NeverPause.ToArray()));
         }
 
         static void WindowRules()

@@ -3,13 +3,14 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 namespace ControlePC
 {
-    /// <summary>Ícone perto do relógio, seu menu e o início automático.</summary>
+    /// <summary>Ícone perto do relógio e seu menu.</summary>
     class Tray : ApplicationContext
     {
         readonly Loop loop;
@@ -22,24 +23,30 @@ namespace ControlePC
         {
             ui = new WindowsFormsSynchronizationContext();
             Config cfg = Config.Load();
-            Autostart.Apply(cfg.StartWithWindows);
-            GameBar.Apply(cfg.SilenceGameBar);
+            // Na abertura, falhar não merece uma janela: o programa funciona igual.
+            Setup.Apply(Registry.CurrentUser, cfg, Application.ExecutablePath, GameBar.IsInstalled());
 
-            pause = new MenuItem("Pausar", delegate { loop.TogglePause(); });
+            pause = new MenuItem("Pausar", delegate { if (loop.Error == null) loop.TogglePause(); else Warn(loop.Error.ToString()); });
+            MenuItem version = new MenuItem("Controle PC " + AppVersion.Number);
+            version.Enabled = false;
             startup = new MenuItem("Iniciar com o Windows", delegate { ToggleStartup(); });
             ContextMenu menu = new ContextMenu(new MenuItem[] {
                 pause, startup, new MenuItem("-"),
                 new MenuItem("Abrir configuração", delegate { OpenConfig(); }),
                 new MenuItem("Recarregar configuração", delegate { Reload(); }),
-                new MenuItem("-"),
+                new MenuItem("-"), version,
+                new MenuItem("Remover do Windows e sair", delegate { RemoveAndExit(); }),
                 new MenuItem("Sair", delegate { ExitThread(); })
             });
             menu.Popup += delegate
             {
-                pause.Text = loop.ManuallyPaused ? "Retomar" : "Pausar";
-                startup.Checked = loop.Config.StartWithWindows;
+                pause.Text = loop.Error != null ? "Mostrar o erro" : loop.ManuallyPaused ? "Retomar" : "Pausar";
+                startup.Checked = Autostart.IsOn(Registry.CurrentUser);
             };
             icon.ContextMenu = menu;
+            // O NotifyIcon só abre o menu com o botão direito, e o A do controle é o esquerdo.
+            MethodInfo open = typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic);
+            icon.MouseUp += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left && open != null) open.Invoke(icon, null); };
             Show(Status.NoPad);
             icon.Visible = true;
 
@@ -62,26 +69,53 @@ namespace ControlePC
                 case Status.Active: icon.Icon = active; icon.Text = "Controle PC: ativo"; break;
                 case Status.Paused: icon.Icon = paused; icon.Text = "Controle PC: pausado"; break;
                 case Status.AutoPaused: icon.Icon = paused; icon.Text = "Controle PC: pausado pelo programa em tela cheia"; break;
+                case Status.Failed: icon.Icon = noPad; icon.Text = "Controle PC: parou por um erro. Saia e abra de novo"; break;
                 default: icon.Icon = noPad; icon.Text = "Controle PC: sem controle"; break;
             }
         }
 
         void ToggleStartup()
         {
-            bool on = !loop.Config.StartWithWindows;
-            Try(delegate { Config.SaveStartWithWindows(on); Reload(); });
+            bool on = !Autostart.IsOn(Registry.CurrentUser), saved = true;
+            try { Config.SaveStartWithWindows(Config.FilePath, on, Setup.RefusedOptions(Registry.CurrentUser)); }
+            catch (IOException) { saved = false; }
+            catch (UnauthorizedAccessException) { saved = false; }
+
+            if (!Setup.SetStart(Registry.CurrentUser, on, saved, Application.ExecutablePath))
+                Warn("O Windows não deixou mudar o início automático.");
+            else if (on && !saved)
+                Warn("Ligado, mas não foi possível gravar no config.ini. Se ele tiver iniciar_com_windows=nao, a próxima abertura desliga de novo.");
         }
 
         void Reload()
         {
-            loop.Config = Config.Load();
-            Autostart.Apply(loop.Config.StartWithWindows);
-            GameBar.Apply(loop.Config.SilenceGameBar);
+            Config fresh = Config.Load();
+            if (fresh.Unreadable)
+            {
+                Warn("Não foi possível ler o config.ini. Nada mudou. Feche o programa que o estiver usando e tente de novo.");
+                return;
+            }
+            loop.Config = fresh;
+            bool ok = Setup.Apply(Registry.CurrentUser, fresh, Application.ExecutablePath, GameBar.IsInstalled());
+
+            string text = ok ? "" : "O Windows não deixou mudar o início automático ou o aviso da Game Bar.\n\n";
+            if (fresh.Problems.Count > 0) text += "Linhas ignoradas no config.ini:\n\n" + string.Join("\n", fresh.Problems.ToArray());
+            if (text != "") Warn(text.Trim());
+        }
+
+        void RemoveAndExit()
+        {
+            loop.Stop();
+            if (Setup.Remove(Registry.CurrentUser))
+                MessageBox.Show("Pronto. O programa não deixou nada no Windows. Para terminar, apague a pasta:\n\n" + Application.StartupPath,
+                    "Controle PC", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            else Warn("O Windows não deixou apagar tudo. O README mostra o que apagar à mão.");
+            ExitThread();
         }
 
         void OpenConfig()
         {
-            Try(delegate { Config.EnsureFile(); using (Process.Start(Config.FilePath)) { } });
+            Try(delegate { Config.EnsureFile(Config.FilePath, Setup.RefusedOptions(Registry.CurrentUser)); using (Process.Start(Config.FilePath)) { } });
         }
 
         // Só para o que o usuário pediu no menu: aqui um aviso é resposta, não interrupção.
@@ -91,9 +125,11 @@ namespace ControlePC
             catch (Exception e)
             {
                 if (!(e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)) throw;
-                MessageBox.Show("Não deu certo: " + e.Message, "Controle PC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Warn("Não deu certo: " + e.Message);
             }
         }
+
+        static void Warn(string text) { MessageBox.Show(text, "Controle PC", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 
         /// <summary>Um controle com três aparências, diferentes na forma e não só na cor.</summary>
         static Icon Draw(Status status)
@@ -141,32 +177,6 @@ namespace ControlePC
                 }
                 return Icon.FromHandle(bitmap.GetHicon());   // três ícones, vivos até o programa fechar
             }
-        }
-    }
-
-    /// <summary>Entrada em HKCU\...\Run. Não precisa de administrador.</summary>
-    static class Autostart
-    {
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "ControlePC";
-
-        public static void Apply(bool on)
-        {
-            try
-            {
-                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey))
-                    Apply(key, on, Application.ExecutablePath);
-            }
-            catch (UnauthorizedAccessException) { }   // política da máquina: o programa funciona igual
-            catch (IOException) { }
-        }
-
-        /// <summary>Só escreve quando muda, inclusive se o .exe mudou de pasta.</summary>
-        public static void Apply(RegistryKey run, bool on, string exe)
-        {
-            string wanted = "\"" + exe + "\"";
-            string current = run.GetValue(Name) as string;
-            if (on && current != wanted) run.SetValue(Name, wanted);
-            if (!on && current != null) run.DeleteValue(Name, false);
         }
     }
 }
