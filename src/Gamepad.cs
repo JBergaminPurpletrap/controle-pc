@@ -33,18 +33,52 @@ namespace ControlePC
             public short LX, LY, RX, RY;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct XInputVibration { public ushort Low, High; }
+
+        [DllImport("xinput1_4.dll")]
+        static extern uint XInputSetState(uint index, ref XInputVibration vibration);
+
         [DllImport("xinput1_4.dll")]
         static extern uint XInputGetState(uint index, out XInputState state);
 
         public delegate bool SlotReader(uint slot, out PadState pad);
+        public delegate void SlotMotor(uint slot, bool on);
 
         const int Slots = 4, SearchEvery = 2000;
         readonly SlotReader readSlot;
+        readonly SlotMotor motor;
         readonly bool[] connected = new bool[Slots];
-        long nextSearch;
+        long nextSearch, lastRead, vibrateUntil = -1;
 
-        public Gamepad() : this(ReadXInput) { }
-        public Gamepad(SlotReader readSlot) { this.readSlot = readSlot; }
+        public Gamepad() : this(ReadXInput, SetMotor) { }
+        public Gamepad(SlotReader readSlot, SlotMotor motor) { this.readSlot = readSlot; this.motor = motor; }
+
+        /// <summary>Começa a vibrar e volta na hora. Quem para é o Read, quando o tempo acaba.</summary>
+        public void Vibrate(int ms)
+        {
+            vibrateUntil = lastRead + ms;
+            Motors(true);
+        }
+
+        public void StopVibration()
+        {
+            if (vibrateUntil < 0) return;
+            vibrateUntil = -1;
+            Motors(false);
+        }
+
+        void Motors(bool on)
+        {
+            for (int i = 0; i < Slots; i++) if (connected[i]) motor((uint)i, on);
+        }
+
+        static void SetMotor(uint slot, bool on)
+        {
+            XInputVibration v = new XInputVibration();
+            if (on) v.Low = v.High = 40000;   // de 0 a 65535
+            XInputSetState(slot, ref v);
+        }
 
         /// <summary>
         /// Soma todos os conectados, porque o receptor sem fio pode continuar aparecendo parado ao lado
@@ -52,6 +86,9 @@ namespace ControlePC
         /// </summary>
         public bool Read(long now, out PadState pad)
         {
+            lastRead = now;
+            if (now >= vibrateUntil) StopVibration();
+
             // Consultar uma posição vazia é caro: só de tempos em tempos, ou quando não há nenhum.
             bool search = now >= nextSearch || Array.IndexOf(connected, true) < 0;
             if (search) nextSearch = now + SearchEvery;

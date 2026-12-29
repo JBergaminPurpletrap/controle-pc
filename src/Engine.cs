@@ -31,6 +31,9 @@ namespace ControlePC
             buttons = new Buttons(emit);
         }
 
+        /// <summary>Chamado quando Menu segurado liga (true) ou desliga (false) o mapeamento.</summary>
+        public Action<bool> MenuToggled = delegate { };
+
         public Config Config { get { return cfg; } set { cfg = value; } }
         public Status Status { get { return status; } }
         public bool ManuallyPaused { get { return manual; } }
@@ -56,7 +59,11 @@ namespace ControlePC
             }
             if (!wasConnected) { wasConnected = true; buttons.Reset(pad.Down); lastUse = now; }
 
-            if (buttons.MenuHeld(pad.Down, now, c)) Toggle(ref auto, app, c);
+            if (buttons.MenuHeld(pad.Down, now, c))
+            {
+                Toggle(ref auto, app, c);
+                MenuToggled(!manual && !auto);
+            }
 
             bool paused = manual || auto;
             if (paused != wasPaused) { wasPaused = paused; buttons.Reset(pad.Down); cursor.Reset(); lastUse = now; }

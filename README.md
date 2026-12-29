@@ -32,7 +32,7 @@ O programa não tem assinatura digital, então o Windows pode mostrar um alerta 
 | LB / RB | Aba anterior / próxima do navegador |
 | View, toque | Entrar e sair da tela cheia do vídeo (envia a tecla F) |
 | View, segurar 0,6 s | Abrir e fechar o teclado virtual |
-| **Menu, segurar 1 s** | **Ligar ou desligar o mapeamento** |
+| **Menu, segurar 1 s** | **Ligar ou desligar o mapeamento**. O controle vibra: longo ao ligar, curto ao desligar |
 
 View é o botão de dois quadrados e Menu é o de três linhas. LT, RT e os cliques dos analógicos não fazem nada.
 
@@ -95,7 +95,7 @@ Não precisa instalar nada: o compilador já vem no Windows. Baixe o código e r
 
 ## O que já foi testado
 
-Windows 11, Brave, Netflix e um 8BitDo Ultimate 2C, no cabo e no 2.4 GHz. Outros controles, outros navegadores e o uso no Big Picture ainda não foram verificados. Os detalhes estão em [DECISOES.md](DECISOES.md), e o plano original, em [PLANO.md](PLANO.md).
+Windows 11, Brave, Netflix e um 8BitDo Ultimate 2C, no cabo e no 2.4 GHz. O Big Picture da Steam e jogos em tela cheia também. Outros controles e outros navegadores ainda não foram verificados. Se algo falhar no seu PC, conte em [Issues](../../issues), com o modelo do controle e o que aconteceu. Os detalhes estão em [DECISOES.md](DECISOES.md), e o plano original, em [PLANO.md](PLANO.md).
 
 ## Licença
 

@@ -112,6 +112,8 @@ namespace ControlePC
         {
             Gamepad gamepad = new Gamepad();
             ActiveApp activeApp = new ActiveApp();
+            // Vibrada longa ao ligar, curta ao desligar: dá para saber sem olhar para a tela.
+            engine.MenuToggled = delegate(bool on) { gamepad.Vibrate(on ? 400 : 200); };
             Stopwatch clock = Stopwatch.StartNew();
             double last = 0;
             Status shown = Status.NoPad;
@@ -131,7 +133,7 @@ namespace ControlePC
                         sleeper.Sleep(wait);
                     }
                 }
-                finally { engine.Release(); }
+                finally { engine.Release(); gamepad.StopVibration(); }
             }
         }
     }

@@ -201,6 +201,16 @@ namespace ControlePC
             f.App = Brave; f.Hold(300, Btn.None);
             Check("Depois de desligar ali, sair do Big Picture retoma sozinho", "Active", f.Engine.Status.ToString());
 
+            string buzz = "";
+            f = new Fake("", Brave); f.Engine.MenuToggled = delegate(bool on) { buzz += on ? "ligou " : "desligou "; };
+            f.Hold(3000, combo).Hold(300, Btn.None).Hold(3000, combo).Hold(300, Btn.None);
+            Check("Segurar Menu avisa uma vez ao desligar e uma ao ligar", "desligou ligou", buzz.Trim());
+            f.App = Game; f.Hold(500, Btn.None); buzz = ""; f.Hold(1500, combo).Hold(300, Btn.None).Hold(1500, combo).Hold(300, Btn.None);
+            Check("... também dentro de um jogo", "ligou desligou", buzz.Trim());
+            buzz = ""; f.App = Brave; f.Hold(500, Btn.None); f.App = Game; f.Hold(500, Btn.None); f.App = Brave; f.Hold(500, Btn.None);
+            f.Engine.RequestToggle(); f.Hold(300, Btn.None);
+            Check("Pausa automática e menu do ícone não vibram", "", buzz);
+
             Check("Navegador em tela cheia não pausa", "Active", new Fake("", BraveFull).Engine.Status.ToString());
             Check("pausar_em_jogos=nao", "Active", new Fake("pausar_em_jogos=nao", Game).Engine.Status.ToString());
             Check("nunca_pausar vence a tela cheia", "Active", new Fake("nunca_pausar=Jogo.exe", Game).Engine.Status.ToString());
@@ -213,12 +223,13 @@ namespace ControlePC
             Section("Mais de um controle");
             PadState?[] slots = new PadState?[4];
             int emptyReads = 0;
+            string motors = "";
             Gamepad gamepad = new Gamepad(delegate(uint i, out PadState p)
             {
                 if (!slots[i].HasValue) emptyReads++;
                 p = slots[i].GetValueOrDefault();
                 return slots[i].HasValue;
-            });
+            }, delegate(uint i, bool on) { motors += (i + 1) + (on ? "+" : "-") + " "; });
             PadState idle = new PadState(), menu = new PadState(), stick = new PadState(), pad;
             menu.Down = Btn.Menu; menu.LX = 0.05f;
             stick.Down = Btn.A; stick.LX = -0.8f; stick.RY = 0.5f;
@@ -238,8 +249,18 @@ namespace ControlePC
             emptyReads = 0;
             for (long t = 2108; t < 4000; t += 8) gamepad.Read(t, out pad);
             Check("Posições vazias não são consultadas o tempo todo", 0, emptyReads);
-            slots[1] = null; slots[2] = null; gamepad.Read(4000, out pad);
-            Check("Sem nenhum, fica sem controle", false, gamepad.Read(6000, out pad));
+            gamepad.Vibrate(200);
+            Check("Vibrar liga o motor dos conectados", "2+ 3+", motors.Trim());
+            gamepad.Read(4000, out pad); gamepad.Read(4150, out pad);
+            Check("Continua vibrando até completar o tempo", "2+ 3+", motors.Trim());
+            gamepad.Read(4200, out pad); gamepad.Read(4300, out pad);
+            Check("Depois para, uma vez só", "2+ 3+ 2- 3-", motors.Trim());
+            motors = ""; gamepad.StopVibration();
+            Check("Parar sem estar vibrando não faz nada", "", motors);
+            gamepad.Vibrate(5000); motors = ""; gamepad.StopVibration();
+            Check("Fechar o programa no meio para a vibração", "2- 3-", motors.Trim());
+            slots[1] = null; slots[2] = null; gamepad.Read(4400, out pad);
+            Check("Sem nenhum, fica sem controle", false, gamepad.Read(6400, out pad));
         }
 
         static void CursorRules()
