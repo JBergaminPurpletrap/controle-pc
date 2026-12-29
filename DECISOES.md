@@ -80,13 +80,13 @@ Em uso, são 120 leituras por segundo.
 
 **Controle físico:** detectado e sem deriva. A, B, X, Y, direcional para baixo, View e os dois analógicos lidos corretamente.
 
-**Pelo usuário, com o controle na mão:** o usuário confirmou a lista de testes, o Menu segurado no Big Picture e em jogos, e a vibração.
+**Pelo usuário, com o controle na mão:** o usuário confirmou a lista de testes, o Menu segurado no Big Picture e em jogos, e a vibração. Na 1.0.3, confirmou também que Y segurado não fecha um jogo em tela cheia, que o clique esquerdo abre o menu do ícone e que, com dois controles, um sair não trava o outro.
 
 ## O que não foi testado
 
 - Chrome: não está instalado.
 - Outros modelos de controle.
-- Na versão 1.0.3, com o controle na mão: Y segurado em um jogo em tela cheia e os itens novos do menu do ícone. As regras passaram na simulação.
+- "Remover do Windows e sair", pelo menu do ícone. O que ele apaga foi testado em uma cópia privada do registro.
 
 ## Bom saber
 
