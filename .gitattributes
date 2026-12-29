@@ -1,0 +1,3 @@
+* text=auto
+*.bat text eol=crlf
+config.ini text eol=crlf
