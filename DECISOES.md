@@ -53,6 +53,20 @@ Uma revisão com cinco pontos de vista (segurança, usuário, programação, tes
 | Erro inesperado | Solta o clique e aparece no ícone | Fechava o programa com o clique preso |
 | Arquivos novos | `Loop.cs` (laço principal), `Setup.cs` (tudo o que é gravado no Windows) e `Version.cs` (o número da versão) | O laço e o registro não podiam ser testados |
 
+## Modo administrador, na versão 1.1.0
+
+Com o RAMMap aberto, o controle parava. O programa não tinha caído: o RAMMap roda como administrador, e o Windows ignora ali os cliques de um programa comum.
+
+| Decisão | Motivo |
+|---|---|
+| Opcional e desligado por padrão | Quem não usa essas janelas não precisa dar a permissão |
+| Tarefa do Agendador com permissão mais alta | Pede permissão uma vez, e não a cada abertura. A alternativa, `uiAccess`, exige assinatura digital |
+| Cópia em Arquivos de Programas | Em Documentos, qualquer programa poderia trocar o `.exe` e virar administrador |
+| `config.ini` dessa pasta pode ser escrito, mas não apagado, pelo usuário | Dá para editar no Bloco de Notas comum, sem poder trocá-lo por um atalho para outro arquivo |
+| O que o programa abre passa pelo Explorer | O Bloco de Notas e o teclado não herdam a permissão |
+
+O usuário ligou o modo e confirmou que o controle funciona. Conferido depois: processo com permissão, uma cópia só aberta, `.exe` que contas comuns só podem ler e tarefa criada com início junto com o Windows. Ainda não verificado: a abertura depois de reiniciar o PC.
+
 ## Medições
 
 Neste PC, com variantes de teste do programa. As metas eram menos de 1 MB, menos de 40 MB de RAM e CPU perto de 0%.
@@ -70,9 +84,11 @@ Em uso, são 120 leituras por segundo.
 
 **Versão 1.0.3**, contada em ciclos do processador, com o Brave em tela cheia: ligado, 27,6 MB e 0,22% de um núcleo; desligado, 2 MB e 0,06%, igual à versão anterior medida logo antes. O executável tem 89 KB, contra 56 KB: a diferença é código novo, principalmente testes do `--simular`, e não pesa com o programa aberto.
 
+**Versão 1.1.0**, no modo administrador, ligado e com o controle parado: 0,11 a 0,13% de um núcleo, 32 a 34 MB de RAM e 23,6 MB de memória privada, contra 22,7 MB na 1.0.3. O laço de leitura não mudou. Desligado, não foi medido de novo nesse modo. O executável tem 98 KB.
+
 ## O que foi testado
 
-**Simulação** (`.\ControlePC.exe --simular`): 218 verificações, todas passando. Incluem o laço completo com vários controles, o `config.ini` em uma pasta temporária e o registro em uma cópia privada. Para conferir os testes, 35 defeitos foram postos no código, um por vez, e todos foram detectados.
+**Simulação** (`.\ControlePC.exe --simular`): 224 verificações, todas passando. Incluem o laço completo com vários controles, o `config.ini` em uma pasta temporária e o registro em uma cópia privada. Para conferir os testes, 35 defeitos foram postos no código, um por vez, e todos foram detectados.
 
 **Com um controle falso e ações reais**, em um Brave de perfil temporário: mover, clicar, acertar um botão de 16 px, arrastar, voltar, rolar, entrar e sair da tela cheia, trocar de aba, pausar um áudio com X, abrir o teclado, digitar "adç" e fechar o teclado.
 

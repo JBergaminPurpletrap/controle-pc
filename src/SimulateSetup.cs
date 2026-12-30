@@ -32,6 +32,7 @@ namespace ControlePC
                 {
                     StartChoice(user);
                     GameBarLink(user);
+                    AdminTask();
                 }
             }
             finally
@@ -75,9 +76,10 @@ namespace ControlePC
 
         static void StartChoice(RegistryKey user)
         {
+            Action<bool> set = delegate(bool yes) { Autostart.Apply(user, yes, Exe); };
             Func<Choice, string> open = delegate(Choice c)
             {
-                bool ok = Setup.Apply(user, Say(c, Choice.No), Exe, true);
+                bool ok = Setup.Apply(user, Say(c, Choice.No), set, true);
                 using (RegistryKey run = user.OpenSubKey(RunPath)) return (run == null ? null : run.GetValue("ControlePC")) + (ok ? "" : " recusado");
             };
             string on = "\"" + Exe + "\"";
@@ -90,27 +92,43 @@ namespace ControlePC
             Check("... config.ini volta a dizer sim: liga", on, open(Choice.Yes));
             Check("... e a recusa é esquecida", on, open(Choice.Default));
 
-            Setup.SetStart(user, false, false, Exe);
+            Setup.SetStart(user, false, false, set);
             Check("Desligar pelo menu sem conseguir gravar o config.ini vale contra o sim dele", "", open(Choice.Yes));
-            Setup.SetStart(user, true, true, Exe);
+            Setup.SetStart(user, true, true, set);
             Check("... até ligar pelo menu", on, open(Choice.Yes));
-            Setup.SetStart(user, false, true, Exe);
+            Setup.SetStart(user, false, true, set);
             Check("Desligar pelo menu", false, Autostart.IsOn(user));
             Check("... é lembrado se o config.ini sumir", "", open(Choice.Default));
 
             using (RegistryKey run = user.CreateSubKey(RunPath)) run.SetValue("Outro", "x");
-            Setup.SetStart(user, true, true, Exe); Autostart.Apply(user, true, @"D:\ControlePC.exe");
+            Setup.SetStart(user, true, true, set); Autostart.Apply(user, true, @"D:\ControlePC.exe");
             using (RegistryKey run = user.OpenSubKey(RunPath)) Check("Mudar de pasta atualiza o caminho", "\"D:\\ControlePC.exe\"", run.GetValue("ControlePC"));
             open(Choice.No);
             using (RegistryKey run = user.OpenSubKey(RunPath)) Check("Desligar preserva os outros programas", "Outro", string.Join(" ", run.GetValueNames()));
 
-            open(Choice.Yes); Setup.Apply(user, Say(Choice.Yes, Choice.Yes), Exe, false);
+            open(Choice.Yes); Setup.Apply(user, Say(Choice.Yes, Choice.Yes), set, false);
             Check("Remover apaga tudo o que foi gravado", true, Setup.Remove(user));
             using (RegistryKey own = user.OpenSubKey(@"Software\ControlePC")) Check("... inclusive as recusas", true, own == null);
             Check("... o link da Game Bar e o início automático", "sem link False", LinkText(user) + " " + Autostart.IsOn(user));
             Check("Remover de novo não falha", true, Setup.Remove(user));
-            Setup.SetStart(user, false, true, Exe); Setup.SetStart(user, true, true, Exe);
+            Setup.SetStart(user, false, true, set); Setup.SetStart(user, true, true, set);
             using (RegistryKey own = user.OpenSubKey(@"Software\ControlePC")) Check("Sem nenhuma recusa, a chave própria não fica para trás", true, own == null);
+        }
+
+        static void AdminTask()
+        {
+            Section("Modo administrador");
+            foreach (bool logon in new bool[] { true, false })
+            {
+                System.Xml.XmlDocument xml = new System.Xml.XmlDocument();
+                xml.LoadXml(Admin.TaskXml(@"C:\A & B\ControlePC.exe", "S-1-5-21-1", logon));
+                Check("Tarefa " + (logon ? "com" : "sem") + " início junto com o Windows", (logon ? "1" : "0") + " \"C:\\A & B\\ControlePC.exe\" HighestAvailable",
+                    xml.GetElementsByTagName("LogonTrigger").Count + " " + xml.GetElementsByTagName("Command")[0].InnerText + " " + xml.GetElementsByTagName("RunLevel")[0].InnerText);
+            }
+            Check("Versão nova pede para atualizar", true, Admin.IsNewer("1.2.0", "1.1.9.0"));
+            Check("A mesma versão não pede", false, Admin.IsNewer("1.1.0", "1.1.0.0"));
+            Check("Versão antiga não substitui a nova", false, Admin.IsNewer("1.1.0", "1.2.0.0"));
+            Check("Versão ilegível não pede", false, Admin.IsNewer("1.1.0", ""));
         }
 
         static string LinkText(RegistryKey user)

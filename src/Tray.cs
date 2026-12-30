@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -15,23 +14,28 @@ namespace ControlePC
     {
         readonly Loop loop;
         readonly NotifyIcon icon = new NotifyIcon();
-        readonly MenuItem pause, startup;
+        readonly MenuItem pause, startup, admin;
         readonly Icon active = Draw(Status.Active), paused = Draw(Status.Paused), noPad = Draw(Status.NoPad);
         readonly SynchronizationContext ui;
+
+        /// <summary>O que abrir depois que este programa fechar, ao trocar de modo.</summary>
+        public Action Next;
 
         public Tray()
         {
             ui = new WindowsFormsSynchronizationContext();
             Config cfg = Config.Load();
             // Na abertura, falhar não merece uma janela: o programa funciona igual.
-            Setup.Apply(Registry.CurrentUser, cfg, Application.ExecutablePath, GameBar.IsInstalled());
+            Setup.Apply(Registry.CurrentUser, cfg, SetStart, GameBar.IsInstalled());
 
             pause = new MenuItem("Pausar", delegate { if (loop.Error == null) loop.TogglePause(); else Warn(loop.Error.ToString()); });
             MenuItem version = new MenuItem("Controle PC " + AppVersion.Number);
             version.Enabled = false;
             startup = new MenuItem("Iniciar com o Windows", delegate { ToggleStartup(); });
+            admin = new MenuItem("Funcionar em janelas de administrador", delegate { ToggleAdmin(); });
+            admin.Checked = Admin.Active;
             ContextMenu menu = new ContextMenu(new MenuItem[] {
-                pause, startup, new MenuItem("-"),
+                pause, startup, admin, new MenuItem("-"),
                 new MenuItem("Abrir configuração", delegate { OpenConfig(); }),
                 new MenuItem("Recarregar configuração", delegate { Reload(); }),
                 new MenuItem("-"), version,
@@ -41,7 +45,7 @@ namespace ControlePC
             menu.Popup += delegate
             {
                 pause.Text = loop.Error != null ? "Mostrar o erro" : loop.ManuallyPaused ? "Retomar" : "Pausar";
-                startup.Checked = Autostart.IsOn(Registry.CurrentUser);
+                startup.Checked = StartsWithWindows;
             };
             icon.ContextMenu = menu;
             // O NotifyIcon só abre o menu com o botão direito, e o A do controle é o esquerdo.
@@ -74,14 +78,40 @@ namespace ControlePC
             }
         }
 
+        static bool StartsWithWindows { get { return Admin.Active ? Admin.StartsAtLogon() : Autostart.IsOn(Registry.CurrentUser); } }
+
+        static void SetStart(bool on)
+        {
+            if (Admin.Active) Admin.SetLogon(on);
+            // No modo administrador quem abre é a tarefa; os dois juntos abririam duas vezes.
+            Autostart.Apply(Registry.CurrentUser, on && !Admin.Active, Application.ExecutablePath);
+        }
+
+        void ToggleAdmin()
+        {
+            if (Admin.Active)
+            {
+                if (!Admin.DeleteTask()) { Warn("O Windows não deixou desligar o modo administrador."); return; }
+                Next = Admin.OpenAsNormal;
+                ExitThread();
+                return;
+            }
+            if (MessageBox.Show("O Controle PC vai passar a funcionar também em janelas de programas abertos como administrador.\n\n" +
+                "Para isso, ele se copia para Arquivos de Programas e passa a abrir com permissão de administrador. O Windows vai pedir essa permissão agora, uma vez só.\n\n" +
+                "Continuar?", "Controle PC", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+            if (!Admin.RunElevated(StartsWithWindows ? Admin.On : Admin.Off)) return;   // negado, ou o erro já foi mostrado
+            Next = delegate { if (!Admin.StartTask()) Warn("O modo administrador foi ligado, mas não abriu. Abra o programa de novo."); };
+            ExitThread();
+        }
+
         void ToggleStartup()
         {
-            bool on = !Autostart.IsOn(Registry.CurrentUser), saved = true;
+            bool on = !StartsWithWindows, saved = true;
             try { Config.SaveStartWithWindows(Config.FilePath, on, Setup.RefusedOptions(Registry.CurrentUser)); }
             catch (IOException) { saved = false; }
             catch (UnauthorizedAccessException) { saved = false; }
 
-            if (!Setup.SetStart(Registry.CurrentUser, on, saved, Application.ExecutablePath))
+            if (!Setup.SetStart(Registry.CurrentUser, on, saved, SetStart))
                 Warn("O Windows não deixou mudar o início automático.");
             else if (on && !saved)
                 Warn("Ligado, mas não foi possível gravar no config.ini. Se ele tiver iniciar_com_windows=nao, a próxima abertura desliga de novo.");
@@ -96,7 +126,7 @@ namespace ControlePC
                 return;
             }
             loop.Config = fresh;
-            bool ok = Setup.Apply(Registry.CurrentUser, fresh, Application.ExecutablePath, GameBar.IsInstalled());
+            bool ok = Setup.Apply(Registry.CurrentUser, fresh, SetStart, GameBar.IsInstalled());
 
             string text = ok ? "" : "O Windows não deixou mudar o início automático ou o aviso da Game Bar.\n\n";
             if (fresh.Problems.Count > 0) text += "Linhas ignoradas no config.ini:\n\n" + string.Join("\n", fresh.Problems.ToArray());
@@ -106,7 +136,8 @@ namespace ControlePC
         void RemoveAndExit()
         {
             loop.Stop();
-            if (Setup.Remove(Registry.CurrentUser))
+            bool removed = !Admin.Active || Admin.DeleteTask();
+            if (Setup.Remove(Registry.CurrentUser) && removed)
                 MessageBox.Show("Pronto. O programa não deixou nada no Windows. Para terminar, apague a pasta:\n\n" + Application.StartupPath,
                     "Controle PC", MessageBoxButtons.OK, MessageBoxIcon.Information);
             else Warn("O Windows não deixou apagar tudo. O README mostra o que apagar à mão.");
@@ -115,7 +146,12 @@ namespace ControlePC
 
         void OpenConfig()
         {
-            Try(delegate { Config.EnsureFile(Config.FilePath, Setup.RefusedOptions(Registry.CurrentUser)); using (Process.Start(Config.FilePath)) { } });
+            Try(delegate
+            {
+                if (Admin.Active) Admin.EnsureConfig();
+                else Config.EnsureFile(Config.FilePath, Setup.RefusedOptions(Registry.CurrentUser));
+                Admin.Open(Config.FilePath);
+            });
         }
 
         // Só para o que o usuário pediu no menu: aqui um aviso é resposta, não interrupção.

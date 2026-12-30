@@ -2,7 +2,7 @@
 
 Use um controle de videogame como mouse e atalhos no Windows. Foi feito para ver filmes no navegador e mexer no PC de longe, sem levantar.
 
-- Um único arquivo de cerca de 90 KB, que não precisa de instalação nem de administrador.
+- Um único arquivo de cerca de 100 KB, que não precisa de instalação nem de administrador.
 - Ligado, usa cerca de 27 MB de RAM e 0,2% de um núcleo do processador. Pausado, como durante um jogo, cai para uns 3 MB e 0,06%.
 - Fica só no ícone perto do relógio e não acessa a internet.
 
@@ -58,6 +58,15 @@ O mapeamento pausa sozinho quando um programa que não é navegador ocupa a tela
 - Em jogos online com anti-cheat, o mais seguro é sair do programa antes de jogar.
 - **Antes de deixar alguém jogar à distância no seu PC** (Remote Play, Parsec e parecidos), saia do programa. O controle da outra pessoa aparece no Windows como um controle comum e passaria a mexer no seu mouse.
 
+## Janelas de administrador
+
+Instaladores e alguns programas de sistema rodam como administrador, e o Windows ignora neles os cliques de programas comuns. Para o controle funcionar ali também, marque "Funcionar em janelas de administrador" no menu do ícone. O Windows pede permissão uma vez.
+
+- O programa se copia para `C:\Program Files\Controle PC` e passa a abrir de lá, por uma tarefa do Agendador chamada `ControlePC`. O `config.ini` que vale passa a ser o dessa pasta.
+- A sua conta precisa ser de administrador.
+- O próprio pedido de permissão do Windows continua precisando do mouse ou do teclado.
+- Um programa com essa permissão pode mais no seu PC. Se você não usa janelas assim, deixe desligado, que é o padrão. Para voltar, desmarque a opção.
+
 ## O que ele muda no Windows
 
 As mudanças valem só para o seu usuário:
@@ -67,8 +76,9 @@ As mudanças valem só para o seu usuário:
 | Entrada em `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` | Iniciar com o Windows | Desmarque no menu do ícone |
 | Comando para o link `ms-gamebar`, em `HKCU\Software\Classes` | Evitar o aviso "Obter um aplicativo para abrir este link" ao apertar o botão do meio. Só em PCs sem a Xbox Game Bar | `silenciar_gamebar=nao` na configuração |
 | Anotação em `HKCU\Software\ControlePC` | Lembrar que você desligou uma das duas acima, mesmo se o `config.ini` sumir | É apagada quando você liga de novo |
+| Tarefa `ControlePC` no Agendador e a pasta `C:\Program Files\Controle PC` | Só com o modo administrador ligado | Desmarque no menu do ícone. A pasta pode ser apagada depois |
 
-Para remover o programa, escolha "Remover do Windows e sair" no ícone, que apaga as três, e depois apague a pasta.
+Para remover o programa, escolha "Remover do Windows e sair" no ícone, que apaga tudo isso, menos a pasta do programa. Depois apague a pasta.
 
 ## Configuração
 
@@ -90,7 +100,7 @@ Use "Abrir configuração" no ícone. O programa cria o `config.ini` se ele não
 
 ## Problemas comuns
 
-- **Nada funciona em uma janela:** se ela for de um programa aberto como administrador, o Windows bloqueia os comandos.
+- **Nada funciona em uma janela:** ela deve ser de um programa aberto como administrador, e o Windows bloqueia os comandos. Veja [Janelas de administrador](#janelas-de-administrador).
 - **O X controla o vídeo errado:** com mais de um vídeo ou música abertos, o Windows escolhe qual recebe o comando.
 - **O View digitou "f":** havia um campo de texto selecionado.
 - **O mapeamento pausa ao ver um vídeo no VLC ou em outro navegador:** em tela cheia, o programa parece um jogo. Coloque o nome dele em `nunca_pausar` ou em `navegadores`.
