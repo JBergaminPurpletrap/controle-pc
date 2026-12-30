@@ -33,7 +33,7 @@ namespace ControlePC
         public static bool IsOn()
         {
             // O arquivo é barato de conferir; o Agendador só é consultado em quem usou o modo.
-            if (!File.Exists(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + OldCopy)) return false;
+            if (!File.Exists(Path.GetPathRoot(Environment.SystemDirectory) + "Program Files" + OldCopy)) return false;
             ProcessStartInfo info = new ProcessStartInfo(Schtasks, "/query /xml /tn " + TaskName);
             info.UseShellExecute = false; info.CreateNoWindow = true;
             info.RedirectStandardOutput = info.RedirectStandardError = true;

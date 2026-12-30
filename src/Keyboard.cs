@@ -35,7 +35,8 @@ namespace ControlePC
         {
             if (TryToggle()) return;
             // O serviço do teclado (TabTip) ainda não está no ar: iniciar e tentar de novo.
-            string tabTip = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles), @"microsoft shared\ink\TabTip.exe");
+            // Caminho fixo, no disco do Windows: nenhuma configuração do PC troca o programa aberto aqui.
+            string tabTip = Path.GetPathRoot(Environment.SystemDirectory) + @"Program Files\Common Files\microsoft shared\ink\TabTip.exe";
             try { using (Process.Start(new ProcessStartInfo(tabTip) { UseShellExecute = true })) { } }
             catch (Win32Exception) { return; }   // sem teclado de toque neste Windows
             for (int i = 0; i < 10; i++)

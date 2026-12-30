@@ -104,7 +104,7 @@ Use "Abrir configuração" no ícone. O programa cria o `config.ini` se ele não
 
 Não precisa instalar nada: o compilador já vem no Windows. Baixe o código e rode `build.bat`.
 
-`.\ControlePC.exe --simular` confere as regras dos botões sem um controle e sem enviar nada ao Windows.
+`.\ControlePC.exe --simular` confere as regras dos botões sem um controle e sem enviar nada ao Windows. Ele cria uma pasta de teste ao lado do programa e a apaga no fim.
 
 ## O que já foi testado
 

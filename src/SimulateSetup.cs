@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ControlePC
 {
-    /// <summary>Arquivo e registro de verdade, mas em uma pasta temporária e em um registro só do teste.</summary>
+    /// <summary>Arquivo e registro de verdade, mas em uma pasta e em um registro só do teste.</summary>
     static partial class Simulate
     {
         // Abre um arquivo como se fosse um HKCU, sem administrador e sem aparecer para outros programas.
@@ -18,8 +18,14 @@ namespace ControlePC
 
         static void SetupRules()
         {
-            string folder = Path.Combine(Path.GetTempPath(), "ControlePC-teste-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(folder);
+            // Ao lado do programa, como o config.ini: a pasta temporária vem de uma variável que outro programa pode trocar.
+            string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ControlePC-teste-" + Guid.NewGuid().ToString("N")), problem = "";
+            try { Directory.CreateDirectory(folder); }
+            catch (IOException e) { problem = e.Message; }
+            catch (UnauthorizedAccessException e) { problem = e.Message; }
+            Section("Pasta do teste");
+            Check("Cria uma pasta ao lado do programa", "", problem);
+            if (problem != "") return;
             try
             {
                 ConfigFile(Path.Combine(folder, "config.ini"));

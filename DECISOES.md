@@ -64,6 +64,18 @@ O Windows ignora os cliques de um programa comum em janelas de administrador, co
 
 O código dos botões, do cursor e do laço é o mesmo da 1.0.3.
 
+## Análise automática do GitHub
+
+Ligada em 29/12/2026. Roda sozinha a cada envio para a `main` e uma vez por semana, com o conjunto ampliado de regras, e desconfia também do que vem do próprio PC, porque o programa não usa a internet. A primeira, na versão 1.1.1, deu 14 avisos de três origens. Nenhum era risco no uso normal, mas os três pontos foram mudados no código:
+
+| Origem | Avisos | O que a conferência mostrou | Mudança |
+|---|---|---|---|
+| Testes do `--simular` na pasta temporária do Windows | 12 | Correto: a pasta muda com uma variável do Windows. Só os testes a usavam | Uma pasta ao lado do programa, apagada no fim |
+| Caminho do teclado de toque | 1 | Alarme falso: trocar as variáveis do Windows não muda o caminho | Caminho fixo, no disco do Windows |
+| Caminho da cópia antiga da 1.1.0 | 1 | Alarme falso, pelo mesmo motivo. O programa só confere se o arquivo existe | Caminho fixo, no disco do Windows |
+
+Com o caminho fixo, a oferta de desligar o modo da 1.1.0 não aparece se a pasta `Program Files` tiver sido mudada de disco, algo raro e sem suporte da Microsoft.
+
 ## Medições
 
 Neste PC, com variantes de teste do programa. As metas eram menos de 1 MB, menos de 40 MB de RAM e CPU perto de 0%.
@@ -83,7 +95,7 @@ Em uso, são 120 leituras por segundo.
 
 ## O que foi testado
 
-**Simulação** (`.\ControlePC.exe --simular`): 221 verificações, todas passando. Incluem o laço completo com vários controles, o `config.ini` em uma pasta temporária e o registro em uma cópia privada. Para conferir os testes, 35 defeitos foram postos no código, um por vez, e todos foram detectados.
+**Simulação** (`.\ControlePC.exe --simular`): 222 verificações, todas passando. Incluem o laço completo com vários controles, o `config.ini` em uma pasta só do teste e o registro em uma cópia privada. Para conferir os testes, 35 defeitos foram postos no código, um por vez, e todos foram detectados.
 
 **Com um controle falso e ações reais**, em um Brave de perfil temporário: mover, clicar, acertar um botão de 16 px, arrastar, voltar, rolar, entrar e sair da tela cheia, trocar de aba, pausar um áudio com X, abrir o teclado, digitar "adç" e fechar o teclado.
 
