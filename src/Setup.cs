@@ -18,23 +18,22 @@ namespace ControlePC
         const string Refusals = @"Software\ControlePC", Refused = "nao", RefusedAlways = "nao, mesmo com sim no config.ini";
         static readonly string[] Options = { StartOption, GameBarOption };
 
-        /// <param name="setStart">Liga ou desliga o início com o Windows: chave Run ou tarefa do Agendador.</param>
-        public static bool Apply(RegistryKey user, Config cfg, Action<bool> setStart, bool gameBarInstalled)
+        public static bool Apply(RegistryKey user, Config cfg, string exe, bool gameBarInstalled)
         {
             bool? start = Resolve(user, StartOption, cfg.StartWithWindows);
             bool? silence = Resolve(user, GameBarOption, cfg.SilenceGameBar);
-            bool startOk = start == null || Try(delegate { setStart(start.Value); });
+            bool startOk = start == null || Try(delegate { Autostart.Apply(user, start.Value, exe); });
             bool gameBarOk = silence == null || Try(delegate { GameBar.Apply(user, silence.Value, gameBarInstalled); });
             return startOk && gameBarOk;
         }
 
         /// <summary>Escolha feita no menu do ícone. saved = o config.ini aceitou a mudança.</summary>
-        public static bool SetStart(RegistryKey user, bool on, bool saved, Action<bool> setStart)
+        public static bool SetStart(RegistryKey user, bool on, bool saved, string exe)
         {
             return Try(delegate
             {
                 Save(user, StartOption, on ? null : saved ? Refused : RefusedAlways);
-                setStart(on);
+                Autostart.Apply(user, on, exe);
             });
         }
 

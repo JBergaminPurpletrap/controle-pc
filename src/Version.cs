@@ -14,6 +14,6 @@ namespace ControlePC
     static class AppVersion
     {
         /// <summary>O único lugar da versão: vale para o arquivo, o menu e o diagnóstico.</summary>
-        public const string Number = "1.1.0";
+        public const string Number = "1.1.1";
     }
 }

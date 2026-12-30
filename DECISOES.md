@@ -53,19 +53,16 @@ Uma revisão com cinco pontos de vista (segurança, usuário, programação, tes
 | Erro inesperado | Solta o clique e aparece no ícone | Fechava o programa com o clique preso |
 | Arquivos novos | `Loop.cs` (laço principal), `Setup.cs` (tudo o que é gravado no Windows) e `Version.cs` (o número da versão) | O laço e o registro não podiam ser testados |
 
-## Modo administrador, na versão 1.1.0
+## Modo administrador, retirado na versão 1.1.1
 
-Com o RAMMap aberto, o controle parava. O programa não tinha caído: o RAMMap roda como administrador, e o Windows ignora ali os cliques de um programa comum.
+O Windows ignora os cliques de um programa comum em janelas de administrador, como as de instaladores e a do RAMMap. A versão 1.1.0 tinha um modo opcional que abria o Controle PC com essa permissão, por uma tarefa do Agendador. O usuário testou e funcionou, mas o modo saiu:
 
-| Decisão | Motivo |
-|---|---|
-| Opcional e desligado por padrão | Quem não usa essas janelas não precisa dar a permissão |
-| Tarefa do Agendador com permissão mais alta | Pede permissão uma vez, e não a cada abertura. A alternativa, `uiAccess`, exige assinatura digital |
-| Cópia em Arquivos de Programas | Em Documentos, qualquer programa poderia trocar o `.exe` e virar administrador |
-| `config.ini` dessa pasta pode ser escrito, mas não apagado, pelo usuário | Dá para editar no Bloco de Notas comum, sem poder trocá-lo por um atalho para outro arquivo |
-| O que o programa abre passa pelo Explorer | O Bloco de Notas e o teclado não herdam a permissão |
+- Com ele ligado, um programa malicioso que já estivesse no PC podia usar o Controle PC para também ganhar permissão de administrador. Quem não ligou o modo não foi afetado.
+- A correção bloqueou o caso testado, mas a auditoria de segurança não chegou ao fim. Não dava para garantir que ela cobria tudo.
+- Onde o modo ficou ligado, a 1.1.1 percebe ao abrir e oferece desligar (`OldAdminMode.cs`). Quem apaga a tarefa é o `schtasks.exe`, do próprio Windows, depois de o usuário dar permissão.
+- Para o modo voltar, o caminho é a assinatura digital, que permite alcançar essas janelas sem rodar como administrador.
 
-O usuário ligou o modo e confirmou que o controle funciona. Conferido depois: processo com permissão, uma cópia só aberta, `.exe` que contas comuns só podem ler e tarefa criada com início junto com o Windows. Ainda não verificado: a abertura depois de reiniciar o PC.
+O código dos botões, do cursor e do laço é o mesmo da 1.0.3.
 
 ## Medições
 
@@ -84,11 +81,9 @@ Em uso, são 120 leituras por segundo.
 
 **Versão 1.0.3**, contada em ciclos do processador, com o Brave em tela cheia: ligado, 27,6 MB e 0,22% de um núcleo; desligado, 2 MB e 0,06%, igual à versão anterior medida logo antes. O executável tem 89 KB, contra 56 KB: a diferença é código novo, principalmente testes do `--simular`, e não pesa com o programa aberto.
 
-**Versão 1.1.0**, no modo administrador, ligado e com o controle parado: 0,11 a 0,13% de um núcleo, 32 a 34 MB de RAM e 23,6 MB de memória privada, contra 22,7 MB na 1.0.3. O laço de leitura não mudou. Desligado, não foi medido de novo nesse modo. O executável tem 98 KB.
-
 ## O que foi testado
 
-**Simulação** (`.\ControlePC.exe --simular`): 224 verificações, todas passando. Incluem o laço completo com vários controles, o `config.ini` em uma pasta temporária e o registro em uma cópia privada. Para conferir os testes, 35 defeitos foram postos no código, um por vez, e todos foram detectados.
+**Simulação** (`.\ControlePC.exe --simular`): 221 verificações, todas passando. Incluem o laço completo com vários controles, o `config.ini` em uma pasta temporária e o registro em uma cópia privada. Para conferir os testes, 35 defeitos foram postos no código, um por vez, e todos foram detectados.
 
 **Com um controle falso e ações reais**, em um Brave de perfil temporário: mover, clicar, acertar um botão de 16 px, arrastar, voltar, rolar, entrar e sair da tela cheia, trocar de aba, pausar um áudio com X, abrir o teclado, digitar "adç" e fechar o teclado.
 

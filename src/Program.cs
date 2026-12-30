@@ -19,24 +19,17 @@ namespace ControlePC
         [STAThread]
         static int Main(string[] args)
         {
-            if (args.Length > 0 && args[0] == Admin.InstallVerb) return Admin.Install(args);
             if (args.Length > 0) return RunInConsole(args);
-            if (!AlreadyOpen() && Admin.StartInstead()) return 0;
 
-            bool first;
-            Action next = null;   // abrir de novo em outro modo, só depois de liberar o mutex
+            bool turnedOff = OldAdminMode.OfferToTurnOff(), first;
             using (TakeMutex(out first))
             {
-                if (first)
-                {
-                    Tray tray = new Tray();
-                    Application.Run(tray);
-                    next = tray.Next;
-                }
-                else MessageBox.Show("O Controle PC já está aberto. Procure o ícone de controle perto do relógio; ele pode estar nos ícones ocultos.",
+                if (first) Application.Run(new Tray());
+                else MessageBox.Show(turnedOff
+                    ? "Modo administrador desligado. A versão antiga ainda está aberta: clique no ícone dela perto do relógio, escolha Sair e abra esta de novo."
+                    : "O Controle PC já está aberto. Procure o ícone de controle perto do relógio; ele pode estar nos ícones ocultos.",
                     "Controle PC", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            if (next != null) next();
             return 0;
         }
 
